@@ -2,7 +2,7 @@
 
 HaulBot is the HAULGO LOGISTICS desktop distribution of [AstrBot](https://github.com/AstrBotDevs/AstrBot), built from our [Core fork](https://github.com/Hzllo/AstrBot) and upstream [AstrBot Desktop](https://github.com/AstrBotDevs/AstrBot-desktop).
 
-Phase 1 targets Windows x64 (NSIS exe) and macOS Apple Silicon (DMG). Each installer bundles Core, WebUI and CPython. Configure your model provider after installation. Additional MCP tools may require Node.js or uv separately.
+HaulBot targets Windows x64 (NSIS exe) and macOS Apple Silicon (DMG). Each installer bundles Core, WebUI, CPython, and the Feishu employee plugin's private Node.js 24.13.0 and official Lark CLI 1.0.100. The plugin requires no separate runtime installation. Configure your model provider after installation. Other MCP tools may require their own programs.
 
 The Windows trial is unsigned; the Mac trial is ad-hoc signed and not Apple notarized. Formal external distribution requires platform signing and macOS notarization. Only systems actually tested are validated by the build record.
 

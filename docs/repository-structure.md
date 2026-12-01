@@ -148,6 +148,8 @@
 
 - `runtime-manifest.mjs`
   - 生成 backend runtime manifest，规范 runtime 相对路径、Desktop/Core 版本和 source ref/commit 字段。
+- `feishu-runtime.mjs`、`finalize-feishu-runtime.mjs`
+  - 在复制后的 Core 插件中准备固定 Node/Lark CLI、许可证和来源记录，校验私有文件摘要，并在 macOS 嵌套签名后完成最终摘要。
 
 正式 `prepare:resources` 会按 WebUI -> backend -> 最终 attestation 的顺序运行；`src-tauri/build.rs` 再把最终 manifest 摘要编入可执行文件。`version` 单独模式以及 Rust 的 debug/dev/custom external backend 路径不使用 packaged identity 门禁。
 

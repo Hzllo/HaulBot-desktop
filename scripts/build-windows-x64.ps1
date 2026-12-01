@@ -56,6 +56,12 @@ Assert-BuildSources
 Invoke-Checked pnpm @('run', 'prepare:resources')
 Assert-BuildSources
 Invoke-Checked node @('scripts/ci/backend-smoke-test.mjs', '--label', 'haulbot-windows-x64')
+$employeePlugin = Join-Path $root 'resources/backend/app/astrbot/builtin_stars/haulbot_feishu_employee'
+if (Test-Path (Join-Path $employeePlugin 'worker/main.mjs')) {
+    Invoke-Checked (Join-Path $employeePlugin 'runtime/node.exe') @('--test', (Join-Path $employeePlugin 'worker/main.test.mjs'))
+}
+Invoke-Checked cargo @('fmt', '--manifest-path', 'src-tauri/Cargo.toml', '--all', '--', '--check')
+Invoke-Checked cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml', '--locked', 'launch_plan::tests::employee')
 $tauriConfig = Join-Path $root 'dist/tauri-build.json'
 [IO.File]::WriteAllText($tauriConfig, '{"build":{"beforeBuildCommand":""}}')
 Invoke-Checked pnpm @('exec', 'tauri', 'build', '--target', 'x86_64-pc-windows-msvc', '--bundles', 'nsis', '--config', $tauriConfig, '--', '--locked')
@@ -65,7 +71,7 @@ $installers = @(Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/b
 if ($installers.Count -ne 1) {
     throw 'Expected exactly one NSIS installer; clean stale build outputs before rebuilding.'
 }
-$artifactName = "HaulBot_$($source.coreVersion)_build1_windows_x64_setup.exe"
+$artifactName = "HaulBot_$($source.coreVersion)_build2_windows_x64_setup.exe"
 $artifact = Join-Path $root "dist/$artifactName"
 Copy-Item $installers[0].FullName $artifact -Force
 $digest = (Get-FileHash $artifact -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -79,6 +79,18 @@ const createFixtureLayout = async () => {
   return { root, backendDir, webuiDir, ...scenario };
 };
 
+test('smoke validation rejects an employee worker without private runtime hashes before spawning', async () => {
+  const fixture = await createFixtureLayout();
+  try {
+    const worker = path.join(fixture.backendDir, 'app/astrbot/builtin_stars/haulbot_feishu_employee/worker');
+    await mkdir(worker, { recursive: true });
+    await writeFile(path.join(worker, 'main.mjs'), 'export {};');
+    await assert.rejects(main({ backendDir: fixture.backendDir, webuiDir: fixture.webuiDir }), /Missing Feishu runtime attestation/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
 const createIdentityResponse = (body, status = 200) => ({
   status,
   ok: status >= 200 && status < 300,

@@ -129,11 +129,13 @@ test('HaulBot uninstaller only offers deletion of its own data after confirmatio
   assert.match(body, /HaulBot local data/);
 });
 
-test('installer cleanup targets HaulBot and bundled Python rather than the upstream shell', async () => {
+test('installer cleanup targets HaulBot and its private Python, Node and CLI processes', async () => {
   const source = await readFile(scriptPath, 'utf8');
   const names = source.match(/\$targetProcessNames\s*=\s*@\(([\s\S]*?)\)/)?.[1];
   assert.ok(names);
   assert.match(names, /"HaulBot\.exe"/);
   assert.match(names, /"python\.exe"/);
+  assert.match(names, /"node\.exe"/);
+  assert.match(names, /"lark-cli\.exe"/);
   assert.doesNotMatch(names, /astrbot/i);
 });

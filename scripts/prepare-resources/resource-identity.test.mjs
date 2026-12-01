@@ -128,6 +128,20 @@ test('validatePreparedResourceBundle accepts a matching stable bundle', async ()
   }
 });
 
+test('a bundled employee worker cannot bypass its runtime attestation', async () => {
+  const fixture = await createBundleFixture();
+  try {
+    const worker = path.join(fixture.backendDir, 'app/astrbot/builtin_stars/haulbot_feishu_employee/worker');
+    await mkdir(worker, { recursive: true });
+    await writeFile(path.join(worker, 'main.mjs'), 'export {};');
+    await assert.rejects(validatePreparedResourceBundle({
+      projectRoot: fixture.projectRoot, desktopVersion: '4.27.4', coreVersion: '4.27.4',
+    }), /Missing Feishu runtime attestation/);
+  } finally {
+    await rm(fixture.projectRoot, { recursive: true, force: true });
+  }
+});
+
 test('validatePreparedResourceBundle rejects a Core below the packaged identity minimum', async () => {
   const fixture = await createBundleFixture({
     desktopVersion: '4.25.9',

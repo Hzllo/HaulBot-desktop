@@ -38,6 +38,22 @@ pub(crate) struct RuntimeManifest {
     pub(crate) desktop_version: Option<String>,
     pub(crate) core_version: Option<String>,
     pub(crate) webui: Option<RuntimeWebuiAttestation>,
+    pub(crate) feishu_employee: Option<RuntimeFeishuEmployee>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct RuntimeFeishuEmployee {
+    pub(crate) platform: String,
+    pub(crate) node: RuntimeFeishuComponent,
+    pub(crate) cli: RuntimeFeishuComponent,
+    pub(crate) files: Vec<RuntimeWebuiEntryDigest>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct RuntimeFeishuComponent {
+    pub(crate) version: String,
+    pub(crate) path: String,
+    pub(crate) license: String,
 }
 
 #[derive(Debug, Deserialize)]

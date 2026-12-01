@@ -64,6 +64,10 @@ function python {
     $global:LASTEXITCODE = 0
     $global:Commands.Add(@($args))
 }
+function cargo {
+    $global:LASTEXITCODE = 0
+    $global:Commands.Add(@($args))
+}
 $scriptPath = Join-Path $Root 'scripts/build-windows-x64.ps1'
 $tokens = $null
 $errors = $null
@@ -93,12 +97,13 @@ try {
         const commands = JSON.parse(await readFile(path.join(root, 'commands.json'), 'utf8'));
         assert.ok(commands.some(args => args.includes('--locked') && args.includes('nsis')));
         assert.ok(commands.some(args => args.includes('scripts/ci/backend-smoke-test.mjs')));
+        assert.ok(commands.some(args => args.includes('launch_plan::tests::employee') && args.includes('--locked')));
         const archives = commands.filter(args => args.includes('archive'));
         assert.equal(archives.length, 2);
         assert.equal(archives[0].at(-1), 'a'.repeat(40));
         assert.equal(archives[1].at(-1), 'b'.repeat(40));
-        assert.equal(await readFile(path.join(root, 'dist/HaulBot_4.30.0-beta.2_build1_windows_x64_setup.exe'), 'utf8'), 'installer');
-        assert.match(await readFile(path.join(root, 'dist/HaulBot_4.30.0-beta.2_build1_windows_x64_setup.exe.sha256'), 'utf8'), /^[0-9a-f]{64}  HaulBot_/);
+        assert.equal(await readFile(path.join(root, 'dist/HaulBot_4.30.0-beta.2_build2_windows_x64_setup.exe'), 'utf8'), 'installer');
+        assert.match(await readFile(path.join(root, 'dist/HaulBot_4.30.0-beta.2_build2_windows_x64_setup.exe.sha256'), 'utf8'), /^[0-9a-f]{64}  HaulBot_/);
       } else {
         assert.notEqual(result.status, 0);
         assert.match(result.stderr, scenario === 'command-failure' ? /Command failed: pnpm/ : new RegExp(`${scenario.endsWith('core') ? 'Core' : 'Desktop'} source changed during packaging`));

@@ -20,7 +20,7 @@ with artifact.open("rb") as installer:
     artifact_sha256 = hashlib.file_digest(installer, "sha256").hexdigest()
 record = {
     "product": "HaulBot",
-    "build": 1,
+    "build": 2,
     "builtAt": datetime.now(UTC).isoformat(),
     "artifact": artifact.name,
     "sha256": artifact_sha256,
@@ -41,6 +41,17 @@ record = {
         )
     ),
 }
+if employee := manifest.get("feishuEmployee"):
+    digests = {item["path"]: item["sha256"] for item in employee["files"]}
+    record["bundledTools"] = {
+        name: {
+            **employee[name],
+            "platform": employee["platform"],
+            "sha256": digests[employee[name]["path"]],
+        }
+        for name in ("node", "cli")
+    }
+    record["workerSource"] = employee["source"]
 for name, command in {
     "node": ["node", "--version"],
     "pnpm": ["pnpm", "--version"],

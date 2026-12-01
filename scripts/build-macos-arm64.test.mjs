@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
@@ -29,6 +29,41 @@ test('packaging refuses Desktop files rewritten by resource preparation', async 
     });
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /Desktop source changed during packaging/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('macOS finalizes signed runtime hashes and checks them before compiling the shell', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-signing-order-'));
+  try {
+    await mkdir(path.join(root, 'scripts/ci'), { recursive: true });
+    await mkdir(path.join(root, 'bin'));
+    await mkdir(path.join(root, 'dist'));
+    await cp('scripts/build-macos-arm64.sh', path.join(root, 'scripts/build-macos-arm64.sh'));
+    await writeFile(path.join(root, 'scripts/ci/codesign-macos-nested.sh'), '#!/bin/sh\ntouch signed\n');
+    const commands = {
+      uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
+      git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; esac\n',
+      node: '#!/bin/sh\ncase "$*" in *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch finalized ;; *) echo 4.30.0-beta.2 ;; esac\n',
+      cargo: '#!/bin/sh\ntest -f finalized || exit 9\necho "$*" >> cargo-commands\n',
+      pnpm: '#!/bin/sh\nif [ "$1" = exec ]; then test -f finalized || exit 10; mkdir -p src-tauri/target/aarch64-apple-darwin/release/bundle/macos/HaulBot.app; fi\n',
+      codesign: '#!/bin/sh\nexit 0\n',
+      ditto: '#!/bin/sh\nmkdir -p "$2"\n',
+      hdiutil: '#!/bin/sh\nif [ "$1" = create ]; then for argument in "$@"; do target="$argument"; done; echo installer > "$target"; fi\n',
+      python: '#!/bin/sh\nexit 0\n',
+    };
+    for (const [name, source] of Object.entries(commands)) {
+      const file = path.join(root, 'bin', name);
+      await writeFile(file, source);
+      await chmod(file, 0o755);
+    }
+    const result = spawnSync('bash', [path.join(root, 'scripts/build-macos-arm64.sh')], {
+      env: { ...process.env, PYTHON: path.join(root, 'bin/python'), PATH: path.join(root, 'bin') + ':' + process.env.PATH },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::employee/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

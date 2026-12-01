@@ -38,6 +38,13 @@ fi
 node scripts/ci/backend-smoke-test.mjs --label haulbot-macos-arm64
 export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
 bash scripts/ci/codesign-macos-nested.sh resources/backend src-tauri/entitlements.plist
+node scripts/backend/finalize-feishu-runtime.mjs
+employee_plugin=resources/backend/app/astrbot/builtin_stars/haulbot_feishu_employee
+if [ -f "$employee_plugin/worker/main.mjs" ]; then
+  "$employee_plugin/runtime/node" --test "$employee_plugin/worker/main.test.mjs"
+fi
+cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+cargo test --manifest-path src-tauri/Cargo.toml --locked launch_plan::tests::employee
 pnpm exec tauri build --target aarch64-apple-darwin --bundles app --config '{"build":{"beforeBuildCommand":""}}' -- --locked
 if [ "$(git rev-parse HEAD)" != "$desktop_commit" ] ||
    [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
@@ -57,7 +64,7 @@ staging="$(mktemp -d "${TMPDIR:-/tmp}/haulbot-dmg.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 ditto "$app" "$staging/HaulBot.app"
 ln -s /Applications "$staging/Applications"
-artifact="dist/HaulBot_${ASTRBOT_DESKTOP_VERSION}_build1_macos_arm64.dmg"
+artifact="dist/HaulBot_${ASTRBOT_DESKTOP_VERSION}_build2_macos_arm64.dmg"
 hdiutil create -volname HaulBot -srcfolder "$staging" -ov -format UDZO "$artifact"
 hdiutil verify "$artifact"
 shasum -a 256 "$artifact" > "$artifact.sha256"

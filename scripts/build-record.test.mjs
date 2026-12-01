@@ -18,6 +18,13 @@ for (const [platform, extension, signing] of [
       await cp('scripts/build-record.py', path.join(root, 'scripts/build-record.py'));
       await writeFile(path.join(root, 'resources/backend/runtime-manifest.json'), JSON.stringify({
         python: 'python', sourceCommit: 'a'.repeat(40), coreVersion: '4.30.0-beta.2',
+        feishuEmployee: {
+          platform: platform === 'Darwin' ? 'darwin-arm64' : 'win32-x64',
+          source: { url: 'https://example.com/worker', commit: 'c'.repeat(40) },
+          node: { version: '24.13.0', path: 'employee/node', archiveSha256: 'd'.repeat(64), license: 'employee/licenses/node-LICENSE' },
+          cli: { version: '1.0.100', path: 'employee/lark-cli', archiveSha256: 'e'.repeat(64), license: 'employee/licenses/cli-LICENSE' },
+          files: [{ path: 'employee/node', sha256: 'f'.repeat(64) }, { path: 'employee/lark-cli', sha256: '0'.repeat(64) }],
+        },
       }));
       const artifact = path.join(root, `dist/HaulBot.${extension}`);
       await writeFile(artifact, 'abc');
@@ -43,12 +50,17 @@ runpy.run_path(sys.argv[0], run_name='__main__')
       });
       assert.equal(result.status, 0, result.stderr);
       const record = JSON.parse(await readFile(path.join(root, 'dist/build-record.json'), 'utf8'));
+      assert.equal(record.build, 2);
       assert.equal(record.sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
       assert.equal(record.coreCommit, 'a'.repeat(40));
       assert.equal(record.desktopCommit, 'b'.repeat(40));
       assert.deepEqual(record.pythonPackages, [{ name: 'example', version: '1.0' }]);
       assert.equal(record.tools.os, `${platform} test-os-version`);
       assert.equal(record.tools.python, 'test-version');
+      assert.equal(record.bundledTools.node.version, '24.13.0');
+      assert.equal(record.bundledTools.node.sha256, 'f'.repeat(64));
+      assert.equal(record.bundledTools.cli.version, '1.0.100');
+      assert.equal(record.workerSource.commit, 'c'.repeat(40));
       assert.match(record.signing, signing);
     } finally {
       await rm(root, { recursive: true, force: true });

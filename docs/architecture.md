@@ -113,6 +113,14 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 3. `runtime-manifest.mjs` 生成 backend manifest；最终 attestation 加入 Desktop/Core/source 信息以及 WebUI marker/index/入口摘要。
 4. `src-tauri/build.rs` 对最终 manifest 原始字节计算 SHA-256 并编入可执行文件；release 构建缺少 manifest 时直接失败。
 
+飞书数字员工的 Node.js 24.13.0 与官方 Lark CLI 1.0.100 只在复制后的
+`backend/app/astrbot/builtin_stars/haulbot_feishu_employee/runtime/` 生成，worker 源码来自同一固定 Core 提交。
+构建验证官方归档 SHA-256、目标架构、版本及许可证，并将 worker、来源记录、运行时与许可证逐文件摘要写入 manifest 的 `feishuEmployee`。
+macOS 在嵌套签名后、Rust 编译前刷新两个可执行文件的最终摘要；若 worker 或许可证同期变化则拒绝继续。
+Rust 启动检查这些文件的路径归属及摘要，拒绝缺失、篡改或指向资源根外的文件。插件用私有绝对路径启动运行时，不向全局 PATH 安装程序。
+Windows 安装清理也覆盖安装根内的 Node/CLI；worker 的 stdin EOF 和插件终止协议负责在 Core 关闭时结束私有进程。
+完整构建在资源准备后运行对应 Rust 校验单测与 rustfmt，再生成安装包。
+
 ### 4.2 启动流程
 
 1. `app_runtime.rs` 初始化 Tauri 插件、窗口事件、页面加载事件和托盘，并在显示主窗口前应用启动主题。

@@ -21,6 +21,7 @@ import {
 import { isWindowsArm64BundledRuntime } from './runtime-arch-utils.mjs';
 import { generateRuntimeCoreLock } from './runtime-core-lock.mjs';
 import { createRuntimeManifest } from './runtime-manifest.mjs';
+import { prepareFeishuRuntime } from './feishu-runtime.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..', '..');
@@ -478,7 +479,7 @@ const readCoreVersion = (resolvedSourceDir) => {
   return match[1];
 };
 
-const writeRuntimeManifest = (runtimePython, resolvedSourceDir) => {
+const writeRuntimeManifest = (runtimePython, resolvedSourceDir, feishuEmployee) => {
   const coreVersion = readCoreVersion(resolvedSourceDir);
   const manifest = createRuntimeManifest({
     python: runtimePython.relative,
@@ -489,6 +490,7 @@ const writeRuntimeManifest = (runtimePython, resolvedSourceDir) => {
     sourceRef,
     sourceCommit,
   });
+  if (feishuEmployee) manifest.feishuEmployee = feishuEmployee;
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 };
 
@@ -699,7 +701,7 @@ const validateDiscordPackage = (runtimePython) => {
   );
 };
 
-const main = () => {
+const main = async () => {
   const resolvedSourceDir = requireSourceDir();
 
   const runtimeSourceReal = resolveAndValidateRuntimeSource({
@@ -738,7 +740,8 @@ const main = () => {
   pruneLinuxTkinterRuntime(runtimeDir);
   patchLinuxRuntimeRpaths(runtimeDir);
   writeLauncherScript();
-  writeRuntimeManifest(runtimePython, resolvedSourceDir);
+  const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir });
+  writeRuntimeManifest(runtimePython, resolvedSourceDir, feishuEmployee);
 
   console.log(`Prepared CPython backend runtime in ${outputDir}`);
   console.log(`Runtime source: ${runtimeSourceReal}`);
@@ -746,7 +749,7 @@ const main = () => {
 };
 
 try {
-  main();
+  await main();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);

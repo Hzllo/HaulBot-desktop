@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { FEISHU_PLUGIN_PATH, validateFeishuRuntime } from '../backend/feishu-runtime.mjs';
 
 const defaultBackendDir = path.resolve('resources', 'backend');
 const defaultWebuiDir = path.resolve('resources', 'webui');
@@ -551,6 +552,9 @@ const main = async (options, runtime = createMainRuntime()) => {
   }
   if (!manifest.python || typeof manifest.python !== 'string') {
     throw new Error(`Invalid runtime manifest python entry: ${manifestPath}`);
+  }
+  if (manifest.feishuEmployee || runtime.fs.existsSync(path.join(backendDir, FEISHU_PLUGIN_PATH, 'worker/main.mjs'))) {
+    await validateFeishuRuntime(backendDir, manifest.feishuEmployee);
   }
   const expectedIdentity = parseRuntimeIdentityManifest(manifest, manifestPath);
   const pythonPath = path.join(backendDir, manifest.python);

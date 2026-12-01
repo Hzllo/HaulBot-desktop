@@ -4,6 +4,7 @@ import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { requiredRuntimeRelativePath } from '../backend/runtime-manifest.mjs';
+import { FEISHU_PLUGIN_PATH, validateFeishuRuntime } from '../backend/feishu-runtime.mjs';
 
 const VERSION_PREFIX_PATTERN = /^v/i;
 const LOCAL_ENTRY_PATTERN = /\.(?:css|js)$/i;
@@ -303,6 +304,10 @@ export const validateBackendRuntimeIdentity = async ({
     throw new Error(
       `Backend runtime manifest is invalid: ${manifestPath} (${error instanceof Error ? error.message : String(error)})`,
     );
+  }
+
+  if (manifest.feishuEmployee || existsSync(path.join(backendDir, FEISHU_PLUGIN_PATH, 'worker/main.mjs'))) {
+    await validateFeishuRuntime(backendDir, manifest.feishuEmployee);
   }
 
   const manifestCoreVersion = normalizeResourceVersion(manifest.coreVersion);

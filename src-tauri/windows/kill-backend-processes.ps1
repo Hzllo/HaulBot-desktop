@@ -26,6 +26,8 @@ Write-Output "[haulbot-installer] install root: $installRoot"
 $targetProcessNames = @(
     "python.exe",
     "pythonw.exe",
+    "node.exe",
+    "lark-cli.exe",
     "HaulBot.exe"
 )
 

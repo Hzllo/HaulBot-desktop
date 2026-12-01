@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use tauri::AppHandle;
 
 use crate::{
-    app_types::RuntimeWebuiEntryDigest,
+    app_types::{RuntimeFeishuEmployee, RuntimeWebuiEntryDigest},
     backend, packaged_webui,
     runtime_paths::{self, PackagedResourceLocation},
     LaunchPlan, RuntimeManifest, RuntimeWebuiAttestation,
@@ -18,6 +18,7 @@ use crate::{
 const BACKEND_RESOURCE_ALIAS: &str = env!("ASTRBOT_BACKEND_RESOURCE_ALIAS");
 const WEBUI_RESOURCE_ALIAS: &str = env!("ASTRBOT_WEBUI_RESOURCE_ALIAS");
 const PACKAGED_RUNTIME_MANIFEST_SHA256: &str = env!("ASTRBOT_RUNTIME_MANIFEST_SHA256");
+const FEISHU_PLUGIN_PATH: &str = "app/astrbot/builtin_stars/haulbot_feishu_employee";
 
 fn should_attempt_packaged_launch(debug_assertions_enabled: bool) -> bool {
     !debug_assertions_enabled
@@ -161,6 +162,81 @@ fn sha256_bytes(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+fn validate_feishu_runtime(
+    backend_dir: &Path,
+    runtime: Option<&RuntimeFeishuEmployee>,
+) -> Result<(), String> {
+    let worker_path = format!("{FEISHU_PLUGIN_PATH}/worker/main.mjs");
+    let Some(runtime) = runtime else {
+        return if backend_dir.join(worker_path).exists() {
+            Err("Missing Feishu runtime attestation".to_string())
+        } else {
+            Ok(())
+        };
+    };
+    let expected_platform = if cfg!(target_os = "windows") {
+        "win32-x64"
+    } else {
+        "darwin-arm64"
+    };
+    if runtime.platform != expected_platform {
+        return Err(format!(
+            "Feishu runtime target mismatch: {}",
+            runtime.platform
+        ));
+    }
+    let extension = if cfg!(target_os = "windows") {
+        ".exe"
+    } else {
+        ""
+    };
+    let mut paths = HashSet::new();
+    for file in &runtime.files {
+        if !(file
+            .path
+            .starts_with(&format!("{FEISHU_PLUGIN_PATH}/worker/"))
+            || file
+                .path
+                .starts_with(&format!("{FEISHU_PLUGIN_PATH}/runtime/")))
+            || file.path.contains('\\')
+            || file
+                .path
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == "..")
+            || !paths.insert(file.path.as_str())
+        {
+            return Err(format!("Invalid Feishu runtime file path: {}", file.path));
+        }
+        let resolved = resolve_manifest_file(
+            backend_dir,
+            Path::new(&file.path),
+            "feishuEmployee.files[].path",
+            "Feishu runtime file",
+        )?;
+        let expected = normalize_sha256(&file.sha256, "Feishu runtime sha256")?;
+        if sha256_file(&resolved)? != expected {
+            return Err(format!("Feishu runtime digest mismatch: {}", file.path));
+        }
+    }
+    if !paths.contains(worker_path.as_str()) {
+        return Err("Missing attested Feishu worker entrypoint".to_string());
+    }
+    for (name, version, component) in [
+        ("node", "24.13.0", &runtime.node),
+        ("lark-cli", "1.0.100", &runtime.cli),
+    ] {
+        let expected_path = format!("{FEISHU_PLUGIN_PATH}/runtime/{name}{extension}");
+        if component.version != version
+            || component.path != expected_path
+            || !paths.contains(component.path.as_str())
+            || !paths.contains(component.license.as_str())
+        {
+            return Err(format!("Invalid bundled {name} identity"));
+        }
+    }
+    Ok(())
+}
+
 fn validate_webui_attestation(
     webui_dir: &Path,
     core_version: &str,
@@ -273,6 +349,7 @@ fn validate_packaged_resource_candidate(
             error
         )
     })?;
+    validate_feishu_runtime(&candidate.backend_dir, manifest.feishu_employee.as_ref())?;
 
     let expected_desktop_version =
         normalize_resource_version(expected_desktop_version, "running Desktop version")?;
@@ -736,6 +813,73 @@ mod tests {
     fn debug_builds_skip_packaged_launch_while_release_builds_keep_it() {
         assert!(!should_attempt_packaged_launch(true));
         assert!(should_attempt_packaged_launch(false));
+    }
+
+    #[test]
+    fn employee_worker_requires_an_attested_private_runtime() {
+        let temp_dir = tempfile::tempdir().expect("create temp dir");
+        let candidate = create_bundle_candidate(
+            &temp_dir,
+            "employee",
+            "direct",
+            DESKTOP_VERSION,
+            CORE_VERSION,
+            "v4.27.4",
+        );
+        let worker = candidate
+            .backend_dir
+            .join(FEISHU_PLUGIN_PATH)
+            .join("worker");
+        fs::create_dir_all(&worker).expect("create worker directory");
+        fs::write(worker.join("main.mjs"), b"export {};\n").expect("write worker");
+        let error = validate_fixture_candidate(candidate, DESKTOP_VERSION)
+            .expect_err("missing runtime attestation must fail");
+        assert!(error.contains("Missing Feishu runtime attestation"));
+    }
+
+    #[test]
+    fn employee_runtime_checks_worker_and_binary_bytes_and_rejects_escape() {
+        let temp_dir = tempfile::tempdir().expect("create temp dir");
+        let extension = if cfg!(target_os = "windows") {
+            ".exe"
+        } else {
+            ""
+        };
+        let node_path = format!("{FEISHU_PLUGIN_PATH}/runtime/node{extension}");
+        let cli_path = format!("{FEISHU_PLUGIN_PATH}/runtime/lark-cli{extension}");
+        let node_license = format!("{FEISHU_PLUGIN_PATH}/runtime/licenses/node-LICENSE");
+        let cli_license = format!("{FEISHU_PLUGIN_PATH}/runtime/licenses/cli-LICENSE");
+        let mut files = Vec::new();
+        for relative in [
+            format!("{FEISHU_PLUGIN_PATH}/worker/main.mjs"),
+            format!("{FEISHU_PLUGIN_PATH}/worker/source.json"),
+            node_path.clone(),
+            cli_path.clone(),
+            node_license.clone(),
+            cli_license.clone(),
+        ] {
+            let file = temp_dir.path().join(&relative);
+            fs::create_dir_all(file.parent().unwrap()).expect("create fixture parent");
+            fs::write(&file, b"fixture").expect("write fixture");
+            files.push(serde_json::json!({
+                "path": relative,
+                "sha256": sha256_file(&file).unwrap()
+            }));
+        }
+        let mut runtime: RuntimeFeishuEmployee = serde_json::from_value(serde_json::json!({
+            "platform": if cfg!(target_os = "windows") { "win32-x64" } else { "darwin-arm64" },
+            "node": { "version": "24.13.0", "path": node_path, "license": node_license },
+            "cli": { "version": "1.0.100", "path": cli_path, "license": cli_license },
+            "files": files,
+        }))
+        .expect("parse employee runtime");
+        validate_feishu_runtime(temp_dir.path(), Some(&runtime)).expect("accept valid runtime");
+        fs::write(temp_dir.path().join(&runtime.node.path), b"changed").expect("alter binary");
+        let error = validate_feishu_runtime(temp_dir.path(), Some(&runtime)).unwrap_err();
+        assert!(error.contains("digest mismatch"));
+        runtime.files[0].path = "../outside".to_string();
+        let error = validate_feishu_runtime(temp_dir.path(), Some(&runtime)).unwrap_err();
+        assert!(error.contains("Invalid Feishu runtime file path"));
     }
 
     #[test]
