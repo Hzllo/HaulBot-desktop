@@ -132,23 +132,8 @@ beforeBuildCommand = pnpm run prepare:resources
 
 补充说明：主窗口当前显式设置了 `backgroundThrottling = "disabled"`，用于缓解 macOS 上窗口隐藏或转入后台后 `WKWebView` 被系统节流/挂起导致的前端假死问题。根据当前 Tauri 2 配置能力，该选项在 macOS 14+ 上生效；更早版本的 macOS 会回退到系统默认后台策略。
 
-## 7. CI 与发布说明
+## 7. HaulBot CI 与内部试用发行
 
-- stable（`tag-poll`）只选择 `vMAJOR.MINOR.PATCH` 格式的正式版本标签，忽略 beta、alpha、rc、dev、nightly 等预发布标签及其他非正式标签；没有正式标签时任务明确失败，不回退到预发布版本。
-- 手动 `tag-poll` 的 `source_git_ref` 也只接受正式版本标签。需要打包预发布标签、分支或 commit 时使用 `custom`，不会更新 stable 通道。
-- 定时 `tag-poll` 检测到未发布的上游正式标签时，会先尝试同步版本文件并提交，再继续构建。
-- 手动触发（`workflow_dispatch`）不会回写版本文件，默认运行 `nightly` 并在构建通过后更新 GitHub Nightly Release。Nightly 模式始终发布；`publish_release` 只控制手动 `tag-poll` 和 `custom` 是否发布。
-- Desktop 使用独立 updater manifest，不复用 AstrBot Core 的 `api.soulter.top/releases` 更新索引。
-- stable/nightly 的更新入口分别为 `https://releases.astrbot.app/desktop/channels/stable/latest.json` 和 `https://github.com/AstrBotDevs/AstrBot-desktop/releases/download/nightly/latest-nightly.json`。
-- GitHub Actions 会把完整安装包继续发布到 GitHub Releases，仅 stable（`tag-poll`）将 updater 产物上传到 Cloudflare R2：先上传并校验不可变的版本目录，再更新 GitHub Release，最后原子提升通道 manifest。
-- nightly 的更新清单与更新包仅发布到 GitHub Releases，不上传 R2。
-- macOS 发布产物包括手动安装用的 `.dmg`，以及应用内更新用的 `.app.tar.gz` 和对应签名文件。Stable 和 Nightly 使用同一套 macOS 签名与公证流程。
-- R2 bucket、repository variables/secrets 和对象目录约定见 [`docs/environment-variables.md`](./environment-variables.md#4-发布ci-github-actions)。
-- 发布与 updater 相关行为依赖 `src-tauri/tauri.conf.json`、GitHub Actions workflow 以及 `scripts/ci/generate_tauri_latest_json.py`、`scripts/ci/publish_r2_release.py` 共同完成。
+使用根 README 的 pnpm run build:macos-arm64；必须传完整自有 Core commit SHA。脚本验证源码干净、准备同源资源、运行后端 smoke、签名、构建 App/DMG，并输出源码及构建记录。先提交版本同步和源码修改再打包。
 
-## 8. 相关文档
-
-- [`docs/architecture.md`](./architecture.md)：当前架构边界与主要流程。
-- [`docs/repository-structure.md`](./repository-structure.md)：仓库目录职责总览。
-- [`docs/environment-variables.md`](./environment-variables.md)：环境变量单一来源文档。
-- [`docs/data-migration.md`](./data-migration.md)：桌面端与源码部署之间的数据迁移说明。
+一期不使用上游 stable/nightly/R2 自动发布。build-desktop-tauri.yml 只允许人工传 SHA，构建 macOS arm64 并上传 Actions artifact，不发布 GitHub Release。应用只提供手动下载和修复入口，不检查或安装官方更新。Tauri updater 密钥与自动更新资产不再用于本产品。

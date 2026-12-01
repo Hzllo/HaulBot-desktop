@@ -72,41 +72,14 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 
 这一层保证退出和重启流程串行、可追踪、可降级。
 
-### 2.5 bridge 与 updater 子系统
+### 2.5 bridge 与手动分发
 
-- `bridge/desktop.rs`
-  - bridge bootstrap 组装与注入执行。
-- `bridge/origin_policy.rs`
-  - bridge 注入来源判定。
-- `bridge/commands.rs`
-  - desktop bridge IPC 命令入口，收敛 backend、locale、插件界面授权和 updater 相关返回结构。
-- `bridge/plugin_ui_extensions.rs`
-  - 插件名规则、授权请求纯决策、运行期拒绝记录和单弹窗原子占用。
-- `bridge/updater_messages.rs`
-  - updater 不支持/手动下载原因文案，以及 manual-download 文案里的下载地址解析。
-- `bridge/updater_mode.rs`
-  - 当前运行时 updater 模式判定：`NativeUpdater`、`ManualDownload`、`Unsupported`。
-- `bridge/updater_types.rs`
-  - updater check / install / channel 的序列化返回结构。
-- `update_channel.rs`
-  - `stable` / `nightly` 通道解析、manifest endpoint 选择、版本比较和 `updateChannel` 持久化。
-- `desktop_state.rs`
-  - `desktop_state.json` 共享路径解析，供 locale / update channel 共用。
+- bridge/desktop.rs 与 bridge/commands.rs：Desktop Bridge 和本机能力调用。
+- bridge/plugin_ui_extensions.rs：插件界面权限与安全边界。
+- bridge/updater_messages.rs、bridge/updater_types.rs：手动下载说明和返回结构。
+- desktop_state.rs：桌面偏好共用的数据路径。
 
-这一层对 WebUI 暴露稳定的桌面能力接口，并把平台差异和 updater 分支收敛在 Rust 侧。
-
-### 2.6 共享支撑模块
-
-- `logging.rs`
-  - desktop/backend 日志路径、轮转和写入。
-- `ui_dispatch.rs`
-  - 主线程任务派发与 startup error 分发。
-- `app_types.rs`
-  - `BackendState`、`LaunchPlan`、bridge 返回结构等共享类型。
-- `app_constants.rs`
-  - timeout、日志、tray 和 startup 相关常量。
-- `app_helpers.rs`
-  - 日志写入、bridge 注入、路径覆写、debug command 等跨模块 helper。
+原生自动更新、进度和更新通道模块已删除。检查与安装命令只返回手动分发说明，不联网查询更新清单；修复入口打开自有 HaulBot 下载来源。
 
 ## 3. 共享状态与配置边界
 
@@ -115,20 +88,13 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 - 共享路径由 `desktop_state.rs` 统一解析。
 - 路径优先级：`ASTRBOT_ROOT/data/desktop_state.json` -> 打包根目录下的 `data/desktop_state.json`。
 - `shell_locale.rs` 维护 `locale` 字段。
-- `update_channel.rs` 维护 `updateChannel` 字段，并保留其他 JSON 字段。
 - `desktop_settings.rs` 维护启动与窗口设置。`startupTheme` 记录 Dashboard 的浅色、深色或跟随系统偏好；未保存时启动页跟随系统。插件界面扩展字段中，`pluginUiExtensionsEnabled` 默认 `true`，`pluginUiExtensionGrants` 默认空数组；总开关只决定是否允许使用扩展，实际加载仍需逐个插件授权。
 
 当前维护约定是：各模块共用同一个状态文件，但只管理自己的字段；共享锁覆盖完整的读改写，避免并发更新互相覆盖，读取和损坏文件修复也使用同一把锁。Desktop 设置缓存把持久化与缓存更新串行化；未知字段保留避免丢弃其他模块的配置。
 
-### 3.2 updater endpoint 与模式解析
+### 3.2 更新来源
 
-- `update_channel.rs` 先看环境变量覆盖，再读 `tauri.conf.json` 的 `plugins.updater.channelEndpoints`。
-- stable 通道额外兼容 `plugins.updater.endpoints[0]`。
-- `bridge/updater_mode.rs` 的当前策略是：
-  - Windows / macOS：`NativeUpdater`
-  - Linux AppImage 运行态：`NativeUpdater`
-  - 其他 Linux 安装方式：`ManualDownload`
-  - 其他平台：`Unsupported`
+一期只提供自有完整安装包。Tauri 配置不含官方 updater 公钥或端点，不产生自动更新资产，不支持 stable/nightly 切换。
 
 ### 3.3 资源与根目录解析
 
@@ -165,13 +131,9 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 6. 托盘可停用全部扩展或清除授权；两者在保存成功后刷新主窗口，使已执行脚本失效。协议与安全边界见 `docs/plugin-ui-extensions.md`。
 7. tray / window 子系统根据当前 locale 和窗口状态刷新文案与可见性。
 
-### 4.4 更新检查/安装流程
+### 4.4 手动更新
 
-1. `bridge/commands.rs` 先用 `bridge/updater_mode.rs` 判定当前 updater 模式。
-2. `ManualDownload` / `Unsupported` 直接短路，复用 `bridge/updater_messages.rs` 和 `bridge/updater_types.rs` 返回统一结果。
-3. `NativeUpdater` 路径下，`update_channel.rs` 先读缓存的 `updateChannel`，未命中时按当前版本推断通道。
-4. updater manifest endpoint 优先取 `ASTRBOT_DESKTOP_UPDATER_STABLE_ENDPOINT` / `ASTRBOT_DESKTOP_UPDATER_NIGHTLY_ENDPOINT`，否则回退到 `tauri.conf.json`。
-5. 版本比较仍由 `update_channel.rs` 统一控制 stable / nightly 跨通道规则。
+检查命令返回当前本地版本、manualDownloadRequired=true 和自有来源说明，不伪称已经查询最新版本。安装命令拒绝自动安装，修复安装命令打开自有下载页。WebUI 提供手动下载入口。
 
 ### 4.5 重启流程
 

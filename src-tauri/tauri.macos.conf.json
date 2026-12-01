@@ -3,13 +3,18 @@
     "windows": [
       {
         "label": "main",
-        "title": "AstrBot",
+        "title": "HaulBot",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 16, "y": 16 },
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 16
+        },
         "transparent": true,
         "windowEffects": {
-          "effects": ["sidebar"],
+          "effects": [
+            "sidebar"
+          ],
           "state": "active"
         },
         "width": 1280,

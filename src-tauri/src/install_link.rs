@@ -17,7 +17,7 @@ struct InstallTarget {
 
 fn parse_target(value: &str) -> Option<InstallTarget> {
     let url = Url::parse(value).ok()?;
-    if url.scheme() != "astrbot"
+    if url.scheme() != "haulbot"
         || url.host_str() != Some("extension")
         || url.path() != "/plugins"
         || !url.username().is_empty()
@@ -286,13 +286,13 @@ mod tests {
 
     #[test]
     fn forwards_metadata_identity_and_custom_source() {
-        let target = parse_target("astrbot://extension/plugins?market_plugin_id=%E9%A5%B0%E4%B9%90%2Fdemo&registry_url=https%3A%2F%2Fcloud-test.astrbot.dev%2Fapi%2Fv1%2Fmarket%2Fplugins.json").unwrap();
+        let target = parse_target("haulbot://extension/plugins?market_plugin_id=%E9%A5%B0%E4%B9%90%2Fdemo&registry_url=https%3A%2F%2Fcloud-test.astrbot.dev%2Fapi%2Fv1%2Fmarket%2Fplugins.json").unwrap();
         assert_eq!(target.plugin_id, "饰乐/demo");
         assert!(target
             .fragment()
             .contains("registry_url=https%3A%2F%2Fcloud-test.astrbot.dev"));
         assert!(
-            parse_target("astrbot://extension/plugins?market_plugin_id=author%2Fname")
+            parse_target("haulbot://extension/plugins?market_plugin_id=author%2Fname")
                 .unwrap()
                 .registry_url
                 .is_none()
@@ -303,13 +303,14 @@ mod tests {
     fn rejects_other_actions_credentials_and_ambiguous_parameters() {
         for value in [
             "https://extension/plugins?market_plugin_id=a%2Fb",
-            "astrbot://extension/other?market_plugin_id=a%2Fb",
-            "astrbot://user@extension/plugins?market_plugin_id=a%2Fb",
-            "astrbot://extension/plugins?market_plugin_id=a%2Fb&market_plugin_id=c%2Fd",
-            "astrbot://extension/plugins?market_plugin_id=a%2Fb&install_url=https://github.com/a/b",
-            "astrbot://extension/plugins?market_plugin_id=invalid",
-            "astrbot://extension/plugins?market_plugin_id=a%2Fb&registry_url=http://example.com/plugins.json",
-            "astrbot://extension/plugins?market_plugin_id=a%2Fb&registry_url=https://user:pass@example.com/plugins.json",
+            "astrbot://extension/plugins?market_plugin_id=a%2Fb",
+            "haulbot://extension/other?market_plugin_id=a%2Fb",
+            "haulbot://user@extension/plugins?market_plugin_id=a%2Fb",
+            "haulbot://extension/plugins?market_plugin_id=a%2Fb&market_plugin_id=c%2Fd",
+            "haulbot://extension/plugins?market_plugin_id=a%2Fb&install_url=https://github.com/a/b",
+            "haulbot://extension/plugins?market_plugin_id=invalid",
+            "haulbot://extension/plugins?market_plugin_id=a%2Fb&registry_url=http://example.com/plugins.json",
+            "haulbot://extension/plugins?market_plugin_id=a%2Fb&registry_url=https://user:pass@example.com/plugins.json",
         ] { assert!(parse_target(value).is_none(), "{value}"); }
     }
 }

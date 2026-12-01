@@ -59,8 +59,6 @@
     - bridge 注入来源判定（同源/loopback/端口策略）。
   - `bridge/updater_messages.rs`
     - updater 文案、默认手动下载 URL 与 manual-download 原因组装。
-  - `bridge/updater_mode.rs`
-    - 运行时 updater 模式判定（`NativeUpdater` / `ManualDownload` / `Unsupported`）。
   - `bridge/updater_types.rs`
     - updater 检查/安装/通道 IPC 返回结构与映射 helper。
 - `backend/`
@@ -104,8 +102,6 @@
   - 子进程 graceful/force 停止控制与等待策略。
 - `shell_locale.rs`
   - shell locale 归一化、共享状态缓存读写与托盘文案映射。
-- `update_channel.rs`
-  - stable/nightly 通道解析、updater endpoint 选择与 `updateChannel` 状态持久化。
 - `runtime_paths.rs`
   - source root / packaged root / 资源路径探测逻辑。
 - `packaged_webui.rs`

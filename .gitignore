@@ -30,3 +30,6 @@ __pycache__/
 
 # local helper scripts
 .astrbot-reset-env.sh
+
+# local HaulBot distribution
+dist/

@@ -145,7 +145,6 @@ fn configure_plugins(builder: Builder<tauri::Wry>) -> Builder<tauri::Wry> {
         ))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
 }
 
 fn configure_window_events(builder: Builder<tauri::Wry>) -> Builder<tauri::Wry> {

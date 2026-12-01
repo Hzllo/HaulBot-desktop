@@ -26,7 +26,7 @@ jobs:
       - name: Setup Toolchains
         uses: ./.github/actions/setup-toolchains
         with:
-          node-version: '20'
+          node-version: '24.13.0'
           node-cache: 'pnpm'
           node-cache-dependency-path: pnpm-lock.yaml
           python-version: '3.12'

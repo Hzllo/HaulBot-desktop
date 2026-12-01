@@ -1,6 +1,6 @@
-# AstrBot Desktop 数据迁移指南
+# HaulBot Desktop 数据迁移指南
 
-本文档用于帮助用户在 `AstrBot Desktop` 和 `AstrBot` 源码部署之间迁移数据。
+本文档用于帮助用户在 `HaulBot Desktop` 和 `AstrBot` 源码部署之间迁移数据。
 
 ## 1. 适用范围
 
@@ -26,8 +26,8 @@
 
 桌面端默认把 AstrBot 根目录放在：
 
-- macOS / Linux：`~/.astrbot`
-- Windows：`C:\Users\<用户名>\.astrbot`
+- macOS / Linux：`~/.haulbot`
+- Windows：`C:\Users\<用户名>\.haulbot`
 
 常见子目录：
 
@@ -86,7 +86,7 @@
 推荐步骤：
 
 1. 退出桌面端。
-2. 备份桌面端根目录（默认 `~/.astrbot`）。
+2. 备份桌面端根目录（默认 `~/.haulbot`）。
 3. 在源码部署环境中先初始化一次目录结构，然后停止服务。
 4. 从桌面端复制以下目录到源码部署根目录下的 `data/`：
    - `config/`
@@ -151,3 +151,5 @@
 - [`../README.md`](../README.md)
 - [`./development.md`](./development.md)
 - [`./environment-variables.md`](./environment-variables.md)
+
+HaulBot 一期不自动迁移官方 AstrBot 数据。以上手动备份/复制操作仅适用于明确选择的 HaulBot 数据目录；不要覆盖官方数据。

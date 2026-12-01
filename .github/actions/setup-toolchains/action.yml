@@ -9,7 +9,7 @@ inputs:
   node-version:
     description: Node.js version.
     required: false
-    default: '20'
+    default: '24.13.0'
   node-cache:
     description: Optional actions/setup-node cache backend.
     required: false

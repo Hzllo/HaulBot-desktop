@@ -35,7 +35,7 @@ fn is_english() -> bool {
 fn task_dialog(window: &Window, english: bool) -> Result<Option<(CloseAction, bool)>, String> {
     let [question, tray, exit, cancel, remember] = if english {
         [
-            w!("Close AstrBot?"),
+            w!("Close HaulBot?"),
             w!("Minimize to Tray"),
             w!("Quit"),
             w!("Cancel"),
@@ -43,7 +43,7 @@ fn task_dialog(window: &Window, english: bool) -> Result<Option<(CloseAction, bo
         ]
     } else {
         [
-            w!("关闭 AstrBot？"),
+            w!("关闭 HaulBot？"),
             w!("最小化到托盘"),
             w!("退出"),
             w!("取消"),
@@ -60,7 +60,7 @@ fn task_dialog(window: &Window, english: bool) -> Result<Option<(CloseAction, bo
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
         hwndParent: owner.0,
         dwFlags: TDF_ALLOW_DIALOG_CANCELLATION,
-        pszWindowTitle: w!("AstrBot"),
+        pszWindowTitle: w!("HaulBot"),
         pszMainInstruction: question,
         cButtons: buttons.len() as u32,
         pButtons: buttons.as_ptr(),
@@ -120,9 +120,9 @@ pub(crate) fn show(window: &Window) {
             Err(error) => {
                 append_desktop_log(&format!("failed to show Windows close prompt: {error}"));
                 let message = if english {
-                    "Minimize AstrBot to the tray? Choose No to quit."
+                    "Minimize HaulBot to the tray? Choose No to quit."
                 } else {
-                    "将 AstrBot 最小化到托盘？选择「否」退出。"
+                    "将 HaulBot 最小化到托盘？选择「否」退出。"
                 };
                 match app
                     .dialog()

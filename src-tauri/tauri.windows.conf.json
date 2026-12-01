@@ -3,7 +3,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "AstrBot",
+        "title": "HaulBot",
         "decorations": false,
         "shadow": true,
         "width": 1280,

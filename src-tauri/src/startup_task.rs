@@ -100,7 +100,7 @@ fn watch_dashboard_load(
                 {
                     ui_dispatch::show_startup_error(
                     app,
-                    "The Dashboard did not finish loading. Restart AstrBot to try again.\n管理面板加载超时，请重启 AstrBot 后重试。",
+                    "The Dashboard did not finish loading. Restart HaulBot to try again.\n管理面板加载超时，请重启 HaulBot 后重试。",
                     false,
                     log,
                 );

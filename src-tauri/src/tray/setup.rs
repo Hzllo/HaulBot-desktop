@@ -157,7 +157,7 @@ pub fn setup_tray(app_handle: &AppHandle) -> Result<(), String> {
 
     let tray_builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
-        .tooltip("AstrBot")
+        .tooltip("HaulBot")
         .icon(tauri::include_image!("./icons/tray.png"))
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| menu_handler::handle_tray_menu_event(app, event.id().as_ref()))

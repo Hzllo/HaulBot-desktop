@@ -1,7 +1,7 @@
 {
   "name": "astrbot-desktop-tauri",
-  "version": "4.29.4",
-  "description": "AstrBot desktop shell powered by Tauri",
+  "version": "4.30.0-beta.2",
+  "description": "HaulBot desktop distribution by HAULGO LOGISTICS",
   "private": true,
   "packageManager": "pnpm@10.28.2",
   "scripts": {
@@ -11,7 +11,8 @@
     "prepare:backend": "node scripts/prepare-resources.mjs backend",
     "prepare:resources": "node scripts/prepare-resources.mjs all",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "build:macos-arm64": "bash scripts/build-macos-arm64.sh"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.10.0",

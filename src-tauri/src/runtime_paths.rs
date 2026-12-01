@@ -28,7 +28,7 @@ pub fn detect_astrbot_source_root() -> Option<PathBuf> {
 }
 
 pub fn default_packaged_root_dir() -> Option<PathBuf> {
-    home::home_dir().map(|home| home.join(".astrbot"))
+    home::home_dir().map(|home| home.join(".haulbot"))
 }
 
 fn packaged_resource_relative_path(
@@ -105,6 +105,15 @@ mod tests {
         io::Write,
         time::{SystemTime, UNIX_EPOCH},
     };
+
+    #[test]
+    fn packaged_data_is_isolated_from_astrbot() {
+        let root = default_packaged_root_dir().expect("home directory available");
+        assert_eq!(
+            root.file_name().and_then(|name| name.to_str()),
+            Some(".haulbot")
+        );
+    }
 
     fn create_temp_case_dir(name: &str) -> PathBuf {
         let ts = SystemTime::now()

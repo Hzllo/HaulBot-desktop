@@ -7,7 +7,7 @@ RESOURCES_BACKEND_DIR ?= $(RESOURCES_DIR)/backend
 RESOURCES_WEBUI_DIR ?= $(RESOURCES_DIR)/webui
 ASTRBOT_LOCAL_DIR ?= $(VENDOR_DIR)/AstrBot-local
 ASTRBOT_LOCAL_DESKTOP_DIR ?= $(ASTRBOT_LOCAL_DIR)/desktop
-ASTRBOT_SOURCE_GIT_URL ?= https://github.com/AstrBotDevs/AstrBot.git
+ASTRBOT_SOURCE_GIT_URL ?= https://github.com/Hzllo/AstrBot.git
 ASTRBOT_SOURCE_GIT_REF ?= master
 ASTRBOT_BUILD_SOURCE_DIR ?=
 ASTRBOT_RESET_ENV_SCRIPT ?= .astrbot-reset-env.sh
@@ -26,7 +26,7 @@ ASTRBOT_ENV_KEYS_HASH := $(shell (printf '%s\n' "$(ASTRBOT_ENV_KEYS)" | shasum -
 	clean-vendor-local clean-vendor clean-node clean-env clean-all
 
 help:
-	@echo "AstrBot Desktop Make Targets"
+	@echo "HaulBot Desktop Make Targets"
 	@echo ""
 	@echo "  make deps               Install JS dependencies"
 	@echo "  make sync-version       Sync desktop version from AstrBot source"

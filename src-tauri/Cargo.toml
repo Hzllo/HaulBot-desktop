@@ -1,10 +1,10 @@
 [package]
 name = "astrbot-desktop-tauri"
-version = "4.29.4"
-description = "AstrBot desktop shell powered by Tauri"
-authors = ["AstrBot"]
+version = "4.30.0-beta.2"
+description = "HaulBot desktop distribution by HAULGO LOGISTICS"
+authors = ["HAULGO LOGISTICS"]
 license = "AGPL-3.0"
-repository = "https://github.com/AstrBotDevs/AstrBot"
+repository = "https://github.com/Hzllo/HaulBot-desktop"
 edition = "2021"
 rust-version = "1.86"
 build = "build.rs"
@@ -29,7 +29,6 @@ tauri-plugin-dialog = "2.4"
 tauri-plugin-process = "2.0"
 tauri-plugin-single-instance = { version = "2.0", features = ["deep-link"] }
 tauri-plugin-deep-link = "2"
-tauri-plugin-updater = "2.0"
 url = "2.5"
 
 [target.'cfg(windows)'.dependencies]

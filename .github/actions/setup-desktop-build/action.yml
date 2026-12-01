@@ -9,11 +9,11 @@ inputs:
   node-version:
     description: Node.js version.
     required: false
-    default: '20'
+    default: '24.13.0'
   rust-toolchain:
     description: Rust toolchain channel.
     required: false
-    default: stable
+    default: '1.93.1'
   pnpm-version:
     description: pnpm version.
     required: false

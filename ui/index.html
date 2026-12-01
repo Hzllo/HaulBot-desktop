@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>AstrBot</title>
+    <title>HaulBot</title>
     <script>
       (() => {
         const root = document.documentElement;
@@ -209,7 +209,7 @@
   <body>
     <main class="shell">
       <section class="panel">
-        <img class="brand" src="./astrbot-logo.png" alt="AstrBot Logo" />
+        <img class="brand" src="./astrbot-logo.png" alt="HaulBot Logo" />
         <h1 id="startup-title" class="title"></h1>
         <p id="startup-desc" class="desc"></p>
         <div class="bar-wrap" aria-hidden="true">
@@ -274,8 +274,8 @@
           const result = await window.astrbotDesktop?.openRepairInstall();
           if (result?.ok) {
             status.textContent = isEnglish
-              ? "Download page opened. Run the full installer, then restart AstrBot Desktop."
-              : "下载页面已打开。运行完整安装包后，重新启动 AstrBot 桌面端。";
+              ? "Download page opened. Run the full installer, then restart HaulBot Desktop."
+              : "下载页面已打开。运行完整安装包后，重新启动 HaulBot 桌面端。";
             return;
           }
           status.textContent = isEnglish
@@ -290,7 +290,7 @@
         window.__astrbotShowStartupError = (message) => {
           const isEnglish = localeKey === "en";
           panel.classList.add("error");
-          title.textContent = isEnglish ? "AstrBot failed to start" : "AstrBot 启动失败";
+          title.textContent = isEnglish ? "HaulBot failed to start" : "HaulBot 启动失败";
           desc.textContent =
             typeof message === "string" && message.trim()
               ? message
@@ -298,8 +298,8 @@
                 ? "An unknown startup error occurred."
                 : "启动时发生未知错误。";
           status.textContent = isEnglish
-            ? "Resolve the issue above, then restart AstrBot Desktop."
-            : "请按上方提示处理后，重新启动 AstrBot 桌面端。";
+            ? "Resolve the issue above, then restart HaulBot Desktop."
+            : "请按上方提示处理后，重新启动 HaulBot 桌面端。";
           setRepairInstallAvailable(window.__astrbotStartupRepairAvailable === true);
         };
         applyStartupMode(STARTUP_MODES.LOADING);

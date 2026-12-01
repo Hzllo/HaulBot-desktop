@@ -1,192 +1,35 @@
-![AstrBot-Logo-Simplified](https://github.com/user-attachments/assets/36fb04e4-cc75-4454-bd8b-049d11aa86f9)
+# HaulBot Desktop
 
-<div align="center">
+HaulBot is the HAULGO LOGISTICS desktop distribution of [AstrBot](https://github.com/AstrBotDevs/AstrBot), built from our [Core fork](https://github.com/Hzllo/AstrBot) and upstream [AstrBot Desktop](https://github.com/AstrBotDevs/AstrBot-desktop).
 
-English ｜ <a href="./README_zh.md">简体中文</a>
+Phase 1 provides an internal trial for macOS Apple Silicon. The DMG bundles Core, WebUI and CPython. Drag HaulBot into Applications and configure your model provider. Additional MCP tools may require Node.js or uv separately.
 
-# AstrBot Desktop
+The trial is ad-hoc signed and not Apple notarized. Do not disable Gatekeeper. Formal external distribution requires Developer ID signing and notarization. Only the actual test macOS environment is validated by the build record.
 
-The desktop edition of AstrBot, designed for fast local installation and convenient access to ChatUI and plugins.
+## Data and updates
 
-<p>
-  <a href="https://github.com/AstrBotDevs/AstrBot">Upstream AstrBot</a>
-  <span> · </span>
-  <a href="https://astrbot.app/">Documentation</a>
-  <span> · </span>
-  <a href="https://github.com/AstrBotDevs/AstrBot-desktop/releases/latest">Releases</a>
-  <span> · </span>
-  <a href="https://github.com/AstrBotDevs/AstrBot-desktop/issues">Issue Tracker</a>
-</p>
+Data and logs live under ~/.haulbot. HaulBot does not import or overwrite ~/.astrbot. The default WebUI is local at 127.0.0.1:6185; stop or reconfigure another application occupying this port.
 
-<br>
+Updates are manual: obtain a complete HaulBot DMG from your installation source, back up ~/.haulbot, quit the app, replace it and restart. The first trial is delivered locally; no GitHub Release is published automatically. [Our download source](https://github.com/Hzllo/HaulBot-desktop/releases) may have no published assets yet. HaulBot never downloads official AstrBot updates or uses its updater signing key.
 
-<div>
-<img src="https://img.shields.io/github/v/release/AstrBotDevs/AstrBot-desktop?color=76bad9" alt="Latest release">
-<img src="https://img.shields.io/badge/Tauri-2.10.0-24C8D8?logo=tauri&logoColor=white" alt="Tauri 2.10.0">
-<img src="https://img.shields.io/badge/Runtime-CPython%203.12-blue" alt="CPython 3.12">
-<img src="https://img.shields.io/badge/Upstream-AstrBotDevs%2FAstrBot-181717?logo=github" alt="AstrBotDevs/AstrBot">
-</div>
+## Build macOS arm64
 
-</div>
+Use an Apple Silicon Mac, Command Line Tools, Python 3.12, Node 24.13.0, pnpm 10.28.2 and Rust 1.93.1 with rustfmt/clippy. Install dependencies with pnpm install --frozen-lockfile. Run make lint and make test. Then run:
 
-AstrBot Desktop is a packaged desktop distribution of AstrBot for local use. It bundles the WebUI, backend runtime, and desktop shell into a single app, making it a good fit for users who want a quick local setup with ChatUI, plugins, and knowledge base features. If you plan to run AstrBot on a server for long-term use, the upstream AstrBot source, Docker, or panel-based deployment is still the better choice.
+    ASTRBOT_SOURCE_GIT_REF='<full Core commit SHA>' pnpm run build:macos-arm64
 
-<!-- section: best-fit -->
-## Best Fit For
+The script creates its own Core checkout under vendor/HaulBot-build from Hzllo/AstrBot. To use a local clean checkout, also set ASTRBOT_SOURCE_DIR. Its HEAD must match exactly; uncommitted Core or Desktop changes are rejected. Desktop/Core/WebUI use the same compatibility version. Sync Desktop version files and commit them before building a different Core version.
 
-- You want to install AstrBot directly on Windows, macOS, or Linux without preparing a full command-line environment first.
-- You mainly use ChatUI, the plugin marketplace, and the knowledge base on your local machine.
-- You want your data stored in a local directory for easier backup, migration, and troubleshooting.
-- You need both `stable` and `nightly` release channels for daily use or early access testing.
+Output under dist/: DMG, SHA-256, the exact Core/Desktop source archives and a build record with versions, commits, dependencies and signing status. CI is manual and only uploads artifacts; it cannot publish releases or poll upstream tags.
 
-<!-- section: highlights -->
-## Highlights
+The supplied HG mark is 126×74. The trial icon resizes this raster with padding; replace it with a high-resolution original for formal release. Original artwork is preserved under branding/.
 
-1. Ready-to-use desktop installation experience with the WebUI and backend runtime included by default.
-2. Compatible with the upstream AstrBot ecosystem for local ChatUI, plugins, and common workflows.
-3. Uses an isolated local data directory by default, making configuration, plugins, and logs easier to manage.
-4. Provides both `stable` and `nightly` channels for stable usage or early access to recent changes.
-5. Supports migration to source-based deployment, and migration back from source deployment to the desktop app.
+## Maintaining the fork
 
-<!-- section: one-click-install -->
-## One-Click Install
+Core tracks upstream master; Desktop tracks upstream main. Merge selected upstream commits on requirement branches, run checks, inspect new branding/download paths and build the combined pinned commits before release. Internal astrbot names, plugin contracts and Desktop Bridge names remain intact. See [development](docs/development.md), [architecture](docs/architecture.md) and [environment variables](docs/environment-variables.md).
 
-If you only want to use the app and do not need to build it locally, download the installer for your platform from [`Releases`](https://github.com/AstrBotDevs/AstrBot-desktop/releases/latest).
+## Source and license
 
-- [Stable](https://github.com/AstrBotDevs/AstrBot-desktop/releases/latest): recommended for most users.
-- [Nightly](https://github.com/AstrBotDevs/AstrBot-desktop/releases/tag/nightly): automatically built from newer upstream changes for early access to fixes and features.
-- Choose the package that matches your operating system and CPU architecture.
-- On macOS, download the `.dmg`, open it, and drag AstrBot into Applications.
-- On Linux, use the AppImage for in-app self-updates; `deb` and `rpm` remain system-package installs with manual update prompts.
+Both forks retain upstream history and copyright. Core is AGPL-3.0-or-later; Desktop is AGPL-3.0. See [LICENSE](LICENSE). HaulBot modifications are by HAULGO LOGISTICS, 2026-12-01. Distribute matching Core, WebUI and Desktop source and build scripts alongside the installer; Core and Desktop license texts are included in the app. A network deployment must offer the modified corresponding source to remote users under AGPL section 13.
 
-<!-- section: data-and-configuration-location -->
-## Data and Configuration Location
-
-AstrBot Desktop stores the AstrBot root directory under the user home directory as `.astrbot` by default:
-
-- macOS / Linux: `~/.astrbot`
-- Windows: `C:\Users\<username>\.astrbot`
-
-Common directories:
-
-| Path | Description |
-| --- | --- |
-| `data/config/` | Configuration files |
-| `data/plugins/` | Plugins |
-| `data/plugin_data/` | Plugin data |
-| `data/knowledge_base/` | Knowledge base data |
-| `data/webchat/` | WebChat-related data |
-| `logs/` | Desktop and backend logs |
-
-If you need to migrate data between the desktop app and a source-based deployment, read [`docs/data-migration.md`](docs/data-migration.md) first.
-
-<!-- section: updates-and-release-channels -->
-## Updates and Release Channels
-
-- `stable`: recommended for everyday use.
-- `nightly`: closer to the latest upstream commits, suitable for testing new features or fixes.
-- On Windows, macOS, and Linux AppImage builds, the desktop updater usually works directly in-app. Some Linux installation methods may still require manual download and installation.
-
-<!-- section: faq -->
-## FAQ
-
-<!-- faq: windows-window-controls -->
-### What is the difference between minimizing and closing on Windows?
-
-Minimizing keeps the window on the taskbar. Closing lets you choose **Minimize to Tray** or **Quit**. If you remember your choice, select **Reset Close Choice** in the tray menu to restore the prompt.
-
-<!-- faq: server-deployment -->
-### Is it suitable for server deployment?
-
-Not really. AstrBot Desktop is intended for local desktop usage and personal workflows. If you need long-running, stable server deployment, use the upstream AstrBot source, Docker, or panel-based deployment instead.
-
-<!-- faq: lan-webui-access -->
-### How can I access the WebUI from another device on my LAN?
-
-AstrBot Desktop listens on `127.0.0.1:6185` by default, so only the local machine can access the WebUI. If you explicitly want LAN access, set the dashboard host to `0.0.0.0` in AstrBot's command config.
-
-Config file path:
-
-```text
-~/.astrbot/data/cmd_config.json
-```
-
-On Windows, this is usually:
-
-```text
-C:\Users\<username>\.astrbot\data\cmd_config.json
-```
-
-Write this content:
-
-```json
-{
-  "dashboard": {
-    "host": "0.0.0.0",
-    "port": 6185
-  }
-}
-```
-
-Fully quit and restart AstrBot Desktop after saving the file, then visit this URL from another device:
-
-```text
-http://<LAN IP of the machine running AstrBot Desktop>:6185/
-```
-
-To restore local-only access, set `dashboard.host` back to `127.0.0.1`, then restart the app.
-
-Environment variables still work as advanced overrides and take precedence over `cmd_config.json`:
-
-```bash
-ASTRBOT_DASHBOARD_HOST=0.0.0.0
-ASTRBOT_DASHBOARD_PORT=6185
-```
-
-Before enabling LAN access, make sure your system firewall allows port `6185`, and do not expose the port on untrusted networks or the public internet.
-
-<!-- faq: macos-install -->
-### macOS says the app is damaged or cannot be opened
-
-Download a fresh copy of the `.dmg` for your Mac from the same channel you already use: [Stable](https://github.com/AstrBotDevs/AstrBot-desktop/releases/latest) or [Nightly](https://github.com/AstrBotDevs/AstrBot-desktop/releases/tag/nightly). Reinstall AstrBot. If macOS still blocks the app, report the exact warning on the [issue tracker](https://github.com/AstrBotDevs/AstrBot-desktop/issues).
-
-<!-- faq: missing-runtime-tools -->
-### Why do some MCP tools say `node`, `npx`, or `uvx` is missing?
-
-Some MCP tools depend on `node`, `npx`, or `uvx` from your system environment. These dependencies are not bundled with the desktop installer, so you need to install them separately.
-
-- Node.js installation docs: <https://nodejs.org/>
-- uv installation docs: <https://docs.astral.sh/uv/getting-started/installation/>
-
-After installation, you can verify them yourself:
-
-```bash
-node -v
-npm -v
-npx -v
-uvx --version
-```
-
-<!-- section: further-documentation -->
-## Further Documentation
-
-The following repository documents are currently written in Chinese:
-
-- [`docs/data-migration.md`](docs/data-migration.md): data migration between the desktop app and source deployment.
-- [`docs/development.md`](docs/development.md): local build, maintenance commands, version syncing, and release notes.
-- [`docs/environment-variables.md`](docs/environment-variables.md): environment variable reference.
-- [`docs/architecture.md`](docs/architecture.md): current desktop architecture.
-- [`docs/repository-structure.md`](docs/repository-structure.md): repository structure overview.
-
-<!-- section: feedback -->
-## Feedback
-
-If you need installation help or want to report issues and suggestions, you can reach out through:
-
-- GitHub Issues: <https://github.com/AstrBotDevs/AstrBot-desktop/issues>
-- QQ Group: 1060046189
-
-<!-- section: license -->
-## License
-
-This project is licensed under `AGPL-3.0`. See [`LICENSE`](./LICENSE) for the full text.
+[Source](https://github.com/Hzllo/HaulBot-desktop) · [Core](https://github.com/Hzllo/AstrBot) · [Upstream documentation](https://docs.astrbot.app)

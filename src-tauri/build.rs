@@ -12,8 +12,6 @@ const RUNTIME_MANIFEST_RELATIVE_PATH: &str = "../resources/backend/runtime-manif
 const DEVELOPMENT_UNBOUND_MANIFEST: &str = "development-unbound";
 
 fn load_bundle_resource_alias(tauri_config: &Value, source_relative_path: &str) -> String {
-    // Keep validation rules aligned with
-    // scripts/ci/package_windows_portable.py::resolve_bundle_resource_alias_from_tauri_config.
     let bundle = tauri_config
         .get("bundle")
         .and_then(Value::as_object)

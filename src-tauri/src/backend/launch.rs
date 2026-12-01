@@ -151,6 +151,7 @@ fn mark_as_desktop_managed(
     packaged_mode: bool,
 ) {
     command.env(ASTRBOT_DESKTOP_MANAGED_ENV, ENABLED_ENV_VALUE);
+    command.env("ASTRBOT_DISABLE_METRICS", ENABLED_ENV_VALUE);
     command.env(ASTRBOT_DESKTOP_PLUGIN_UI_EXTENSIONS_ENV, ENABLED_ENV_VALUE);
     command.env(DESKTOP_SESSION_SECRET_ENV, desktop_session_secret.as_str());
     if packaged_mode {
@@ -906,6 +907,10 @@ mod tests {
         assert_eq!(
             get_command_env_value(&command, ASTRBOT_INSTALLATION_SOURCE_ENV),
             Some(Some(DESKTOP_INSTALLATION_SOURCE.to_string()))
+        );
+        assert_eq!(
+            get_command_env_value(&command, "ASTRBOT_DISABLE_METRICS"),
+            Some(Some("1".to_string()))
         );
     }
 

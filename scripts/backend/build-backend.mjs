@@ -49,6 +49,7 @@ const requiredSourceEntries = [
   'astrbot',
   'main.py',
   'requirements.txt',
+  'LICENSE',
   'samples/stt_health_check.wav',
 ];
 const optionalSourceEntries = ['changelogs'];

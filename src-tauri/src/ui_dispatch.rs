@@ -3,12 +3,12 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::bridge::commands::desktop_bridge_open_repair_install;
 
-const STARTUP_ERROR_TITLE: &str = "AstrBot - 启动失败 / Startup failed";
+const STARTUP_ERROR_TITLE: &str = "HaulBot - 启动失败 / Startup failed";
 const REPAIR_INSTALL_LABEL: &str = "下载完整安装包 / Download full installer";
 
 const PACKAGED_RESOURCE_ERROR_PREFIX: &str =
-    "Packaged resources are unavailable for AstrBot Desktop ";
-const STALE_WEBUI_ERROR_PREFIX: &str = "A different or stale AstrBot WebUI is already serving";
+    "Packaged resources are unavailable for HaulBot Desktop ";
+const STALE_WEBUI_ERROR_PREFIX: &str = "A different or stale HaulBot WebUI is already serving";
 
 fn startup_error_is_repairable(message: &str) -> bool {
     message.starts_with(PACKAGED_RESOURCE_ERROR_PREFIX)
@@ -17,7 +17,7 @@ fn startup_error_is_repairable(message: &str) -> bool {
 
 fn startup_error_script(message: &str, repairable: bool) -> String {
     let message_json = serde_json::to_string(message)
-        .unwrap_or_else(|_| "\"AstrBot startup failed.\"".to_string());
+        .unwrap_or_else(|_| "\"HaulBot startup failed.\"".to_string());
     format!(
         "(() => {{ const message = {message_json}; window.__astrbotPendingStartupError = message; window.__astrbotStartupRepairAvailable = {repairable}; if (typeof window.__astrbotShowStartupError === 'function') {{ window.__astrbotShowStartupError(message); }} }})();"
     )
@@ -48,7 +48,7 @@ pub fn show_startup_error<F>(
     F: Fn(&str),
 {
     log(&format!("startup error: {message}"));
-    eprintln!("AstrBot startup failed: {message}");
+    eprintln!("HaulBot startup failed: {message}");
     let repairable = startup_error_is_repairable(message);
     if !startup_page_loaded {
         let dialog = app_handle
@@ -116,10 +116,10 @@ mod tests {
     #[test]
     fn only_packaged_resource_failures_offer_repair_install() {
         assert!(startup_error_is_repairable(
-            "Packaged resources are unavailable for AstrBot Desktop 4.28.0. direct: mismatch"
+            "Packaged resources are unavailable for HaulBot Desktop 4.28.0. direct: mismatch"
         ));
         assert!(startup_error_is_repairable(
-            "A different or stale AstrBot WebUI is already serving the Desktop port: expected digest"
+            "A different or stale HaulBot WebUI is already serving the Desktop port: expected digest"
         ));
         assert!(!startup_error_is_repairable(
             "Backend startup timed out while waiting for port 6185"

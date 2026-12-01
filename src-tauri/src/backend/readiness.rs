@@ -79,7 +79,7 @@ fn validate_running_resource_versions(
         return Ok(());
     }
     Err(format!(
-        "A different or stale AstrBot backend is already serving the Desktop port: expected Core/WebUI {}, got running Core {}, code {}, WebUI {}. Close the stale backend process, then restart AstrBot Desktop.",
+        "A different or stale HaulBot backend is already serving the Desktop port: expected Core/WebUI {}, got running Core {}, code {}, WebUI {}. Close the stale backend process, then restart HaulBot Desktop.",
         expected_core_version, versions.core, versions.code, versions.webui
     ))
 }
@@ -92,7 +92,7 @@ fn validate_running_webui_index(
         return Ok(());
     }
     Err(format!(
-        "A different or stale AstrBot WebUI is already serving the Desktop port: expected index SHA-256 {expected_index_sha256}, got {running_index_sha256}. Close the stale backend process, then restart AstrBot Desktop."
+        "A different or stale HaulBot WebUI is already serving the Desktop port: expected index SHA-256 {expected_index_sha256}, got {running_index_sha256}. Close the stale backend process, then restart HaulBot Desktop."
     ))
 }
 
@@ -105,7 +105,7 @@ fn validate_running_webui_entry(
         return Ok(());
     }
     Err(format!(
-        "A different, stale, or incomplete AstrBot WebUI is serving the Desktop port: entry {entry_path} expected SHA-256 {expected_sha256}, got {running_sha256}. Close the stale backend process, then restart AstrBot Desktop."
+        "A different, stale, or incomplete HaulBot WebUI is serving the Desktop port: entry {entry_path} expected SHA-256 {expected_sha256}, got {running_sha256}. Close the stale backend process, then restart HaulBot Desktop."
     ))
 }
 
@@ -250,7 +250,7 @@ impl BackendState {
             .as_deref()
             .ok_or_else(|| {
                 RunningResourceIdentityError::Mismatch(
-                    "Packaged launch plan is missing the expected WebUI index digest. Run the Desktop update again or reinstall AstrBot."
+                    "Packaged launch plan is missing the expected WebUI index digest. Run the Desktop update again or reinstall HaulBot."
                         .to_string(),
                 )
             })?;
@@ -260,7 +260,7 @@ impl BackendState {
             .filter(|entries| !entries.is_empty())
             .ok_or_else(|| {
                 RunningResourceIdentityError::Mismatch(
-                    "Packaged launch plan is missing the expected WebUI entry digests. Run the Desktop update again or reinstall AstrBot."
+                    "Packaged launch plan is missing the expected WebUI entry digests. Run the Desktop update again or reinstall HaulBot."
                         .to_string(),
                 )
             })?;
@@ -274,7 +274,7 @@ impl BackendState {
             )
             .ok_or_else(|| {
                 RunningResourceIdentityError::Unavailable(format!(
-                    "Cannot verify the running AstrBot Core/WebUI identity at {BACKEND_RESOURCE_VERSIONS_PATH}. Close any stale backend process, then restart AstrBot Desktop."
+                    "Cannot verify the running HaulBot Core/WebUI identity at {BACKEND_RESOURCE_VERSIONS_PATH}. Close any stale backend process, then restart HaulBot Desktop."
                 ))
             })?;
         let versions = parse_running_resource_versions(&payload)
@@ -293,7 +293,7 @@ impl BackendState {
             )
             .ok_or_else(|| {
                 RunningResourceIdentityError::Unavailable(format!(
-                    "Cannot read the running AstrBot WebUI entry document at {BACKEND_WEBUI_INDEX_PATH}."
+                    "Cannot read the running HaulBot WebUI entry document at {BACKEND_WEBUI_INDEX_PATH}."
                 ))
             })?;
         let running_index_sha256 = format!("{:x}", Sha256::digest(&index_body));
@@ -306,24 +306,24 @@ impl BackendState {
                 .request_backend_response_bytes("GET", &request_path, timeout_ms, None, None)
                 .ok_or_else(|| {
                     RunningResourceIdentityError::Unavailable(format!(
-                        "Cannot read the running AstrBot WebUI entry asset at {request_path}."
+                        "Cannot read the running HaulBot WebUI entry asset at {request_path}."
                     ))
                 })?;
             let status_code = backend::http_response::parse_http_status_code(&response)
                 .ok_or_else(|| {
                     RunningResourceIdentityError::Unavailable(format!(
-                        "Cannot parse the running AstrBot WebUI entry response at {request_path}."
+                        "Cannot parse the running HaulBot WebUI entry response at {request_path}."
                     ))
                 })?;
             if status_code == 404 {
                 return Err(RunningResourceIdentityError::Mismatch(format!(
-                    "The running AstrBot WebUI is incomplete: attested entry asset {request_path} is missing. Close the stale backend process, then restart AstrBot Desktop."
+                    "The running HaulBot WebUI is incomplete: attested entry asset {request_path} is missing. Close the stale backend process, then restart HaulBot Desktop."
                 )));
             }
             let entry_body = backend::http_response::parse_http_success_body(&response)
                 .ok_or_else(|| {
                     RunningResourceIdentityError::Unavailable(format!(
-                        "Cannot read a complete identity-encoded AstrBot WebUI entry response at {request_path} (HTTP {status_code})."
+                        "Cannot read a complete identity-encoded HaulBot WebUI entry response at {request_path} (HTTP {status_code})."
                     ))
                 })?;
             let running_sha256 = format!("{:x}", Sha256::digest(&entry_body));
@@ -765,7 +765,7 @@ mod tests {
                 1_000,
             )
             .expect_err("same-version stale index must be rejected");
-        assert!(error.contains("stale AstrBot WebUI"));
+        assert!(error.contains("stale HaulBot WebUI"));
         server.join().expect("identity server should finish");
     }
 

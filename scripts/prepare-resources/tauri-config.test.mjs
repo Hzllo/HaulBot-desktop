@@ -36,15 +36,13 @@ test('main Tauri window starts hidden to avoid silent-launch flash', async () =>
   );
 });
 
-test('desktop updater uses R2 for stable and GitHub Releases for nightly', async () => {
-  const tauriConfig = JSON.parse(await readFile(tauriConfigPath, 'utf8'));
-  const updater = tauriConfig?.plugins?.updater;
-  const stableEndpoint = 'https://releases.astrbot.app/desktop/channels/stable/latest.json';
-  const nightlyEndpoint = 'https://github.com/AstrBotDevs/AstrBot-desktop/releases/download/nightly/latest-nightly.json';
-
-  assert.deepEqual(updater?.endpoints, [stableEndpoint]);
-  assert.deepEqual(updater?.channelEndpoints, {
-    stable: stableEndpoint,
-    nightly: nightlyEndpoint,
-  });
+test('HaulBot bundles its own identity and requires manual distribution', async () => {
+  const config = JSON.parse(await readFile(tauriConfigPath, 'utf8'));
+  const mac = JSON.parse(await readFile(new URL('../../src-tauri/tauri.macos.conf.json', import.meta.url), 'utf8'));
+  assert.equal(config.productName, 'HaulBot');
+  assert.equal(config.identifier, 'com.haulgo.haulbot');
+  assert.equal(config.bundle.createUpdaterArtifacts, false);
+  assert.equal(config.plugins.updater, undefined);
+  assert.deepEqual(config.plugins['deep-link'].desktop.schemes, ['haulbot']);
+  assert.equal(mac.app.windows[0].title, 'HaulBot');
 });

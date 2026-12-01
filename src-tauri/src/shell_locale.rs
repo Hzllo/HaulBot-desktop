@@ -36,8 +36,8 @@ pub struct PluginUiExtensionDialogTexts {
 pub fn shell_texts_for_locale(locale: &str) -> ShellTexts {
     if locale == "en-US" {
         return ShellTexts {
-            tray_hide: "Hide AstrBot",
-            tray_show: "Show AstrBot",
+            tray_hide: "Hide HaulBot",
+            tray_show: "Show HaulBot",
             tray_reload: "Reload UI",
             tray_restart_backend: "Restart Backend",
             tray_launch_at_login: "Launch at Login",
@@ -54,8 +54,8 @@ pub fn shell_texts_for_locale(locale: &str) -> ShellTexts {
     }
 
     ShellTexts {
-        tray_hide: "隐藏 AstrBot",
-        tray_show: "显示 AstrBot",
+        tray_hide: "隐藏 HaulBot",
+        tray_show: "显示 HaulBot",
         tray_reload: "重载界面",
         tray_restart_backend: "重启后端",
         tray_launch_at_login: "开机自启",
@@ -79,7 +79,7 @@ pub fn plugin_ui_extension_dialog_texts(
         return PluginUiExtensionDialogTexts {
             title: "Plugin requests UI extension access",
             message: format!(
-                "The plugin \"{plugin}\" provides a UI script that will run inside the main AstrBot window.\n\nThe script has the same permissions as your signed-in WebUI session. Only authorize plugins you trust. You can revoke access from the tray menu."
+                "The plugin \"{plugin}\" provides a UI script that will run inside the main HaulBot window.\n\nThe script has the same permissions as your signed-in WebUI session. Only authorize plugins you trust. You can revoke access from the tray menu."
             ),
             allow: "Allow",
             deny: "Deny",
@@ -89,7 +89,7 @@ pub fn plugin_ui_extension_dialog_texts(
     PluginUiExtensionDialogTexts {
         title: "插件请求界面扩展权限",
         message: format!(
-            "插件「{plugin}」提供界面脚本，并会在 AstrBot 主界面中运行。\n\n该脚本拥有与已登录 WebUI 相同的权限。请只授权你信任的插件；你可以随时在托盘中撤销授权。"
+            "插件「{plugin}」提供界面脚本，并会在 HaulBot 主界面中运行。\n\n该脚本拥有与已登录 WebUI 相同的权限。请只授权你信任的插件；你可以随时在托盘中撤销授权。"
         ),
         allow: "允许",
         deny: "拒绝",
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn shell_texts_for_locale_returns_english_copy() {
         let texts = shell_texts_for_locale("en-US");
-        assert_eq!(texts.tray_hide, "Hide AstrBot");
+        assert_eq!(texts.tray_hide, "Hide HaulBot");
         assert_eq!(texts.tray_launch_at_login, "Launch at Login");
         assert_eq!(texts.tray_silent_launch, "Silent Launch");
         assert_eq!(
@@ -291,7 +291,7 @@ mod tests {
     #[test]
     fn shell_texts_for_locale_falls_back_to_zh_cn_copy() {
         let texts = shell_texts_for_locale("zh-CN");
-        assert_eq!(texts.tray_hide, "隐藏 AstrBot");
+        assert_eq!(texts.tray_hide, "隐藏 HaulBot");
         assert_eq!(texts.tray_launch_at_login, "开机自启");
         assert_eq!(texts.tray_silent_launch, "静默启动");
         assert_eq!(

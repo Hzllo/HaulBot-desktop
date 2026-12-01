@@ -853,13 +853,13 @@ mod tests {
     }
 
     #[test]
-    fn concurrent_state_writers_preserve_grants_switch_locale_and_channel() {
+    fn concurrent_state_writers_preserve_grants_switch_and_locale() {
         let _root_guard = EnvVarGuard::clear(crate::ASTRBOT_ROOT_ENV);
         let root = tempfile::tempdir().expect("temp root");
         let path = state_path(root.path());
         fs::create_dir_all(path.parent().expect("state parent")).unwrap();
         fs::write(&path, r#"{"unrelated":42}"#).unwrap();
-        let start = std::sync::Barrier::new(4);
+        let start = std::sync::Barrier::new(3);
         std::thread::scope(|scope| {
             let grant = scope.spawn(|| {
                 start.wait();
@@ -889,17 +889,7 @@ mod tests {
                 }
                 Ok::<_, String>(())
             });
-            let channel = scope.spawn(|| {
-                start.wait();
-                for _ in 0..24 {
-                    crate::update_channel::write_cached_update_channel(
-                        Some(crate::update_channel::UpdateChannel::Nightly),
-                        Some(root.path()),
-                    )?;
-                }
-                Ok::<_, String>(())
-            });
-            for thread in [grant, toggle, locale, channel] {
+            for thread in [grant, toggle, locale] {
                 thread.join().unwrap().expect("concurrent state write");
             }
         });
@@ -914,7 +904,6 @@ mod tests {
         let parsed: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
         assert_eq!(parsed["locale"], "en-US");
-        assert_eq!(parsed["updateChannel"], "nightly");
         assert_eq!(parsed["unrelated"], 42);
     }
 

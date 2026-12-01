@@ -332,7 +332,7 @@ test('bridge bootstrap defines astrbotAppUpdater methods', async () => {
   assert.match(source, /getUpdateChannel:\s*\(\)\s*=>/);
   assert.match(source, /setUpdateChannel:\s*\(channel\)\s*=>/);
   assert.match(source, /checkForAppUpdate:\s*\(\)\s*=>/);
-  assert.match(source, /installAppUpdate:\s*async\s*\(onProgress\)\s*=>/);
+  assert.match(source, /installAppUpdate:\s*\(\)\s*=>/);
 });
 
 test('bridge bootstrap exposes a repair install action through the desktop bridge', async () => {
@@ -349,44 +349,18 @@ test('bridge bootstrap exposes a repair install action through the desktop bridg
   );
 });
 
-for (const fails of [false, true]) {
-  test(`update progress subscribes before download and cleans up after ${fails ? 'failure' : 'success'}`, async () => {
-    const source = await readFile(bootstrapPath, 'utf8');
-    let listener;
-    let cleanedUp = false;
-    const runtime = runBootstrap(source, [], {
-      event: {
-        async listen(name, handler) {
-          if (name === 'astrbot://app-update-progress') {
-            listener = handler;
-            return () => { cleanedUp = true; };
-          }
-          return () => {};
-        },
-      },
-      install() {
-        assert.equal(typeof listener, 'function');
-        listener({ payload: { phase: 'downloading', downloadedBytes: 50, totalBytes: 100 } });
-        listener({ payload: { phase: 'verifying', downloadedBytes: 0, totalBytes: null } });
-        if (fails) throw new Error('download failed');
-        return { ok: true };
-      },
-    });
-    const received = [];
-    const result = await runtime.window.astrbotAppUpdater.installAppUpdate((payload) => received.push(payload));
-    assert.equal(result.ok, !fails);
-    assert.deepEqual(received.map((event) => event.phase), ['downloading', 'verifying']);
-    assert.equal(received[0].downloadedBytes, 50);
-    assert.equal(cleanedUp, true);
-  });
-}
-
-test('update still installs when progress events are unavailable or no callback is supplied', async () => {
+test('manual installation preserves the native refusal without progress subscriptions', async () => {
   const source = await readFile(bootstrapPath, 'utf8');
-  const runtime = runBootstrap(source, []);
-  assert.equal((await runtime.window.astrbotAppUpdater.installAppUpdate()).ok, true);
-  assert.equal((await runtime.window.astrbotAppUpdater.installAppUpdate(() => {})).ok, true);
-  assert.equal(runtime.invocations.filter(({ command }) => command === 'desktop_bridge_install_app_update').length, 2);
+  let listeners = 0;
+  const runtime = runBootstrap(source, [], {
+    event: { listen(name) { if (name === 'astrbot://app-update-progress') listeners += 1; return () => {}; } },
+    install() { return { ok: false, reason: 'Download the HaulBot installer and quit HaulBot.' }; },
+  });
+  const result = await runtime.window.astrbotAppUpdater.installAppUpdate();
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /HaulBot installer/);
+  assert.equal(listeners, 0);
+  assert.equal(runtime.invocations.filter(({ command }) => command === 'desktop_bridge_install_app_update').length, 1);
 });
 
 test('bridge bootstrap owns desktop passwordless authentication lifecycle', async () => {

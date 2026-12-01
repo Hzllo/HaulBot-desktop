@@ -34,7 +34,7 @@ jobs:
         if: steps.detect-tauri.outputs.has_tauri == 'true'
         uses: dtolnay/rust-toolchain@v1
         with:
-          toolchain: stable
+          toolchain: '1.93.1'
           components: rustfmt, clippy
 
       - name: Install Linux dependencies
@@ -75,7 +75,7 @@ jobs:
           mkdir -p resources/webui resources/backend
 
           if [ ! -f resources/webui/index.html ]; then
-            printf '%s\n' '<!doctype html><title>AstrBot Placeholder</title>' > resources/webui/index.html
+            printf '%s\n' '<!doctype html><title>HaulBot Placeholder</title>' > resources/webui/index.html
           fi
 
           if [ ! -f resources/backend/runtime-manifest.json ]; then

@@ -6,22 +6,23 @@ fn packaged_webui_unavailable_error(locale: &str, embedded_index: Option<&Path>)
     if locale == "en-US" {
         if let Some(index) = embedded_index {
             return format!(
-                "Packaged WebUI is unavailable. Missing embedded index at {} and fallback data/dist. Please reinstall AstrBot or download the matching dist.zip to data/dist.",
+                "Packaged WebUI is unavailable. Missing embedded index at {} and fallback data/dist. Please reinstall HaulBot using the matching full installer.",
                 index.display()
             );
         }
-        return "Packaged WebUI directory is missing and fallback data/dist is unavailable. Please reinstall AstrBot or download the matching dist.zip to data/dist."
+        return "Packaged WebUI directory is missing and fallback data/dist is unavailable. Please reinstall HaulBot using the matching full installer."
             .to_string();
     }
 
     if let Some(index) = embedded_index {
         return format!(
-            "内置 WebUI 不可用。缺少内置入口文件：{}，且回退目录 data/dist 也不可用。请重装 AstrBot，或下载匹配版本的 dist.zip 到 data/dist。",
+            "内置 WebUI 不可用。缺少内置入口文件：{}，且回退目录 data/dist 也不可用。请重装 HaulBot，请使用匹配的完整安装包。",
             index.display()
         );
     }
 
-    "内置 WebUI 目录缺失，且回退目录 data/dist 也不可用。请重装 AstrBot，或下载匹配版本的 dist.zip 到 data/dist。".to_string()
+    "内置 WebUI 目录缺失，且回退目录 data/dist 也不可用。请重装 HaulBot，请使用匹配的完整安装包。"
+        .to_string()
 }
 
 pub fn resolve_packaged_webui_dir<F>(

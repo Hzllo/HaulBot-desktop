@@ -60,7 +60,7 @@ const syncResourceDir = async (source, target) => {
 const resolveDesktopReleaseBaseUrl = () => {
   const raw = process.env.ASTRBOT_DESKTOP_RELEASE_BASE_URL;
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
-  return trimmed || 'https://github.com/AstrBotDevs/AstrBot-desktop/releases';
+  return trimmed || 'https://github.com/Hzllo/HaulBot-desktop/releases';
 };
 
 export const prepareWebui = async ({

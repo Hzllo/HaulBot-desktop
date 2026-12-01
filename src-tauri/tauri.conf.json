@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AstrBot",
-  "version": "4.29.4",
-  "identifier": "com.astrbot.desktop.tauri",
+  "productName": "HaulBot",
+  "version": "4.30.0-beta.2",
+  "identifier": "com.haulgo.haulbot",
   "build": {
     "beforeDevCommand": "",
     "beforeBuildCommand": "pnpm run prepare:resources",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "AstrBot",
+        "title": "HaulBot",
         "titleBarStyle": "Overlay",
         "width": 1280,
         "height": 800,
@@ -33,7 +33,7 @@
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "targets": "all",
     "macOS": {
       "entitlements": "entitlements.plist"
@@ -57,29 +57,25 @@
       }
     },
     "icon": [
+      "icons/icon.icns",
       "icons/icon.ico",
       "icons/icon.png"
     ],
     "resources": {
       "../resources/backend": "backend",
       "../resources/webui": "webui",
-      "windows/kill-backend-processes.ps1": "kill-backend-processes.ps1"
+      "windows/kill-backend-processes.ps1": "kill-backend-processes.ps1",
+      "../LICENSE": "licenses/desktop-LICENSE"
     }
   },
   "plugins": {
-    "deep-link": { "desktop": { "schemes": ["astrbot"] } },
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlFOEY1REYyNTZEQ0VBMDkKUldRSjZ0eFc4bDJQbnNqTDVIUmNudXEwcXVMUWVPb0RxZHRiNHR0Y3JuRlJVSDlLRzhDWE9ZSkMK",
-      "endpoints": [
-        "https://releases.astrbot.app/desktop/channels/stable/latest.json"
-      ],
-      "channelEndpoints": {
-        "stable": "https://releases.astrbot.app/desktop/channels/stable/latest.json",
-        "nightly": "https://github.com/AstrBotDevs/AstrBot-desktop/releases/download/nightly/latest-nightly.json"
-      },
-      "windows": {
-        "installMode": "passive"
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "haulbot"
+        ]
       }
     }
-  }
+  },
+  "mainBinaryName": "HaulBot"
 }

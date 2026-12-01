@@ -11,7 +11,7 @@ test('createPrepareResourcesContext applies defaults and normalizes empty env va
   });
 
   assert.equal(context.mode, 'all');
-  assert.equal(context.sourceRepoUrl, 'https://github.com/AstrBotDevs/AstrBot.git');
+  assert.equal(context.sourceRepoUrl, 'https://github.com/Hzllo/AstrBot.git');
   assert.equal(context.sourceRepoRef, '');
   assert.equal(context.isSourceRepoRefCommitSha, false);
   assert.equal(context.isSourceRepoRefVersionTag, false);

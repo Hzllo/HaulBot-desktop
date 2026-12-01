@@ -157,7 +157,7 @@ pub fn resolve_desktop_log_path(packaged_root: Option<PathBuf>, desktop_log_file
     }
 
     env::temp_dir()
-        .join("astrbot")
+        .join("haulbot")
         .join("logs")
         .join(desktop_log_file)
 }
@@ -180,7 +180,7 @@ pub fn resolve_backend_log_path(
     }
 
     env::temp_dir()
-        .join("astrbot")
+        .join("haulbot")
         .join("logs")
         .join("backend.log")
 }
