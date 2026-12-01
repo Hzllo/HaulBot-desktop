@@ -35,14 +35,34 @@ test(`prepares an isolated ${platform} worker runtime from verified platform arc
       archives.push(await readFile(archivePath));
     }
     const assets = {
-      node: { url: 'https://example.com/node.tar.gz', sha256: digest(archives[0]), binary: `${nodeBin}/node${suffix}`, license: `${nodeFolder}/LICENSE`, version: '24.13.0' },
-      cli: { url: 'https://example.com/cli.tar.gz', sha256: digest(archives[1]), binary: `lark-cli${suffix}`, license: 'LICENSE', version: '1.0.100' },
+      node: { url: `https://example.com/node.${suffix ? 'zip' : 'tar.gz'}`, sha256: digest(archives[0]), binary: `${nodeBin}/node${suffix}`, license: `${nodeFolder}/LICENSE`, version: '24.13.0' },
+      cli: { url: `https://example.com/cli.${suffix ? 'zip' : 'tar.gz'}`, sha256: digest(archives[1]), binary: `lark-cli${suffix}`, license: 'LICENSE', version: '1.0.100' },
     };
-    const runtime = await prepareFeishuRuntime({
+    const prepareOptions = {
       backendDir, platform, arch, assets,
       download: async (url) => archives[url === assets.node.url ? 0 : 1],
       run: (command) => ({ status: 0, stdout: command.endsWith(`node${suffix}`) ? 'v24.13.0\n' : 'lark-cli version 1.0.100\n' }),
-    });
+    };
+    let runtime;
+    if (suffix) {
+      const python = spawnSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+      assert.equal(python.status, 0, python.stderr);
+      // ZIP extraction must work without the host's tar implementation.
+      const prepared = spawnSync(process.execPath, ['--input-type=module', '-e', `
+        import { prepareFeishuRuntime } from ${JSON.stringify(new URL('./feishu-runtime.mjs', import.meta.url).href)};
+        const archives = JSON.parse(process.argv[2]).map((bytes) => Buffer.from(bytes, 'base64'));
+        const options = JSON.parse(process.argv[1]);
+        options.download = async (url) => archives[url === options.assets.node.url ? 0 : 1];
+        options.run = (command) => ({status: 0, stdout: command.endsWith('node.exe') ? 'v24.13.0' : 'lark-cli version 1.0.100'});
+        console.log(JSON.stringify(await prepareFeishuRuntime(options)));
+      `, JSON.stringify({ backendDir, platform, arch, assets, python: python.stdout.trim() }), JSON.stringify(archives.map((bytes) => bytes.toString('base64')))], {
+        encoding: 'utf8', env: { ...process.env, PATH: '' },
+      });
+      assert.equal(prepared.status, 0, prepared.stderr);
+      runtime = JSON.parse(prepared.stdout);
+    } else {
+      runtime = await prepareFeishuRuntime(prepareOptions);
+    }
     assert.equal(await readFile(path.join(pluginDir, `runtime/node${suffix}`), 'utf8'), `node${suffix} fixture`);
     assert.equal(await readFile(path.join(pluginDir, `runtime/lark-cli${suffix}`), 'utf8'), `lark-cli${suffix} fixture`);
     assert.equal(runtime.node.archiveSha256, assets.node.sha256);

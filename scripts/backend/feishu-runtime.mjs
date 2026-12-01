@@ -127,6 +127,7 @@ export const validateFeishuRuntime = async (backendDir, runtime) => {
 
 export const prepareFeishuRuntime = async ({
   backendDir, platform = process.platform, arch = resolveBundledRuntimeArch(),
+  python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
   assets, download = downloadAsset, run = spawnSync,
 }) => {
   const pluginDir = path.join(backendDir, FEISHU_PLUGIN_PATH);
@@ -150,7 +151,9 @@ export const prepareFeishuRuntime = async ({
       await writeFile(archivePath, bytes);
       const extractDir = path.join(staging, name);
       await mkdir(extractDir);
-      const extracted = spawnSync('tar', ['-xf', archivePath, '-C', extractDir], { encoding: 'utf8', timeout: 120_000 });
+      const extracted = archivePath.endsWith('.zip')
+        ? spawnSync(python, ['-m', 'zipfile', '-e', archivePath, extractDir], { encoding: 'utf8', timeout: 120_000, windowsHide: true })
+        : spawnSync('tar', ['-xf', archivePath, '-C', extractDir], { encoding: 'utf8', timeout: 120_000 });
       if (extracted.status !== 0) throw new Error(`Runtime extraction failed: ${extracted.stderr || extracted.error}`);
       const binary = name === 'node' ? `node${platform === 'win32' ? '.exe' : ''}` : `lark-cli${platform === 'win32' ? '.exe' : ''}`;
       const binaryPath = path.join(runtimeDir, binary);

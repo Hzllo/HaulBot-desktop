@@ -740,7 +740,7 @@ const main = async () => {
   pruneLinuxTkinterRuntime(runtimeDir);
   patchLinuxRuntimeRpaths(runtimeDir);
   writeLauncherScript();
-  const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir });
+  const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir, python: runtimePython.absolute });
   writeRuntimeManifest(runtimePython, resolvedSourceDir, feishuEmployee);
 
   console.log(`Prepared CPython backend runtime in ${outputDir}`);
