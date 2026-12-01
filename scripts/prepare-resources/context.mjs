@@ -40,7 +40,7 @@ export const createPrepareResourcesContext = ({ argv, env, projectRoot, cwd = pr
     ref: sourceRepoRef,
     isCommit: isSourceRepoRefCommitSha,
     isVersionTag: isSourceRepoRefVersionTag,
-  } = getSourceRefInfo(sourceRepoRefInputNormalized, sourceRepoRefCommitHint);
+  } = getSourceRefInfo(sourceRepoRefInputNormalized || 'master', sourceRepoRefCommitHint);
 
   const sourceDir = resolveSourceDir(projectRoot, sourceDirOverride, cwd);
 

@@ -3,14 +3,27 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-test('HaulBot packaging is manual, requires a commit, and only uploads arm64 artifacts', async () => {
+test('HaulBot packaging freezes one Core commit for manual Windows and macOS artifacts', async () => {
   const workflow = parse(await readFile('.github/workflows/build-desktop-tauri.yml', 'utf8'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
-  assert.equal(workflow.on.workflow_dispatch.inputs.core_commit.required, true);
+  assert.equal(workflow.on.workflow_dispatch.inputs.core_ref.default, 'master');
+  assert.equal(workflow.on.workflow_dispatch.inputs.core_ref.required, false);
   assert.equal(workflow.permissions.contents, 'read');
-  assert.deepEqual(Object.keys(workflow.jobs), ['build-macos-arm64']);
-  const job = workflow.jobs['build-macos-arm64'];
-  assert.equal(job['runs-on'], 'macos-15');
+  assert.deepEqual(Object.keys(workflow.jobs), ['resolve-core', 'build']);
+  const resolve = workflow.jobs['resolve-core'];
+  assert.equal(resolve.outputs.core_commit, '${{ steps.core.outputs.core_commit }}');
+  assert.ok(resolve.steps.some(step => step.run?.includes('node scripts/resolve-build-source.mjs')));
+  assert.equal(resolve.steps.find(step => step.id === 'core').env.ASTRBOT_SOURCE_GIT_REF, '${{ inputs.core_ref }}');
+  const job = workflow.jobs.build;
+  assert.equal(job.needs, 'resolve-core');
+  assert.equal(job.env.ASTRBOT_SOURCE_GIT_REF, '${{ needs.resolve-core.outputs.core_commit }}');
+  assert.equal(job.env.ASTRBOT_SOURCE_GIT_URL, 'https://github.com/Hzllo/AstrBot.git');
+  assert.deepEqual(job.strategy.matrix.include, [
+    { os: 'macos-15', platform: 'macos-arm64' },
+    { os: 'windows-2025', platform: 'windows-x64' },
+  ]);
   assert.ok(job.steps.some(step => step.run === 'pnpm run build:macos-arm64'));
+  assert.ok(job.steps.some(step => step.run === 'pnpm run build:windows-x64'));
   assert.ok(job.steps.some(step => step.uses?.startsWith('actions/upload-artifact@')));
+  assert.ok(!JSON.stringify(workflow).includes('gh release'));
 });

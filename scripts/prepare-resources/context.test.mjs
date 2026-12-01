@@ -12,7 +12,7 @@ test('createPrepareResourcesContext applies defaults and normalizes empty env va
 
   assert.equal(context.mode, 'all');
   assert.equal(context.sourceRepoUrl, 'https://github.com/Hzllo/AstrBot.git');
-  assert.equal(context.sourceRepoRef, '');
+  assert.equal(context.sourceRepoRef, 'master');
   assert.equal(context.isSourceRepoRefCommitSha, false);
   assert.equal(context.isSourceRepoRefVersionTag, false);
   assert.equal(context.isDesktopBridgeExpectationStrict, false);
@@ -20,6 +20,15 @@ test('createPrepareResourcesContext applies defaults and normalizes empty env va
   assert.equal(context.pythonBuildStandaloneRelease, '20260211');
   assert.equal(context.pythonBuildStandaloneVersion, '3.12.12');
   assert.equal(context.sourceDir, '/project/root/vendor/AstrBot');
+});
+
+test('source URL branch wins over the product default when no explicit ref is given', () => {
+  const context = createPrepareResourcesContext({
+    argv: ['node', 'scripts/prepare-resources.mjs'],
+    env: { ASTRBOT_SOURCE_GIT_URL: 'https://github.com/Hzllo/AstrBot/tree/release-trial' },
+    projectRoot: '/project/root',
+  });
+  assert.equal(context.sourceRepoRef, 'release-trial');
 });
 
 test('createPrepareResourcesContext normalizes source config and strict bridge env', () => {

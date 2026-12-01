@@ -1,39 +1,75 @@
 import assert from 'node:assert/strict';
-import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
-test('build record includes installer digest and frozen source commits', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-record-'));
+for (const [platform, extension, signing] of [
+  ['Darwin', 'dmg', /ad-hoc.*not notarized/],
+  ['Windows', 'exe', /unsigned.*internal trial/],
+]) {
+  test(`build record captures ${platform} installer digest, source and toolchains`, async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-record-'));
+    try {
+      for (const dir of ['scripts', 'resources/backend', 'dist']) {
+        await mkdir(path.join(root, dir), { recursive: true });
+      }
+      await cp('scripts/build-record.py', path.join(root, 'scripts/build-record.py'));
+      await writeFile(path.join(root, 'resources/backend/runtime-manifest.json'), JSON.stringify({
+        python: 'python', sourceCommit: 'a'.repeat(40), coreVersion: '4.30.0-beta.2',
+      }));
+      const artifact = path.join(root, `dist/HaulBot.${extension}`);
+      await writeFile(artifact, 'abc');
+      const result = spawnSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', `
+import platform, runpy, subprocess, sys
+system = sys.argv[3]
+platform.system = lambda: system
+platform.version = lambda: 'test-os-version'
+def output(command, **kwargs):
+    if command[0] == 'git':
+        return 'b' * 40 + '\\n'
+    if command[-1] == '--format=json':
+        return '[{"name":"example","version":"1.0"}]'
+    if command[-1] == '--version':
+        return 'test-version\\n'
+    raise AssertionError('Unexpected command: ' + repr(command))
+subprocess.check_output = output
+sys.argv = [sys.argv[1], sys.argv[2]]
+runpy.run_path(sys.argv[0], run_name='__main__')
+`, path.join(root, 'scripts/build-record.py'), artifact, platform], {
+        env: { ...process.env, ASTRBOT_SOURCE_GIT_REF: 'a'.repeat(40), APPLE_SIGNING_IDENTITY: '-' },
+        encoding: 'utf8',
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const record = JSON.parse(await readFile(path.join(root, 'dist/build-record.json'), 'utf8'));
+      assert.equal(record.sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+      assert.equal(record.coreCommit, 'a'.repeat(40));
+      assert.equal(record.desktopCommit, 'b'.repeat(40));
+      assert.deepEqual(record.pythonPackages, [{ name: 'example', version: '1.0' }]);
+      assert.equal(record.tools.os, `${platform} test-os-version`);
+      assert.equal(record.tools.python, 'test-version');
+      assert.match(record.signing, signing);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test('build record refuses a manifest from a different Core commit', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-record-mismatch-'));
   try {
-    for (const dir of ['scripts', 'resources/backend', 'bin', 'dist']) {
-      await mkdir(path.join(root, dir), { recursive: true });
-    }
+    await mkdir(path.join(root, 'scripts'));
+    await mkdir(path.join(root, 'resources/backend'), { recursive: true });
     await cp('scripts/build-record.py', path.join(root, 'scripts/build-record.py'));
-    await writeFile(path.join(root, 'resources/backend/runtime-manifest.json'), JSON.stringify({ python: 'python' }));
-    const python = path.join(root, 'resources/backend/python');
-    await writeFile(python, '#!/bin/sh\nif [ "$1" = "--version" ]; then echo Python-3.12; else echo \'[{"name":"example","version":"1.0"}]\'; fi\n');
-    await chmod(python, 0o755);
-    for (const name of ['git', 'node', 'pnpm', 'rustc', 'sw_vers']) {
-      const file = path.join(root, 'bin', name);
-      await writeFile(file, '#!/bin/sh\necho ' + (name === 'git' ? 'b'.repeat(40) : 'test-version') + '\n');
-      await chmod(file, 0o755);
-    }
-    const artifact = path.join(root, 'dist/HaulBot.dmg');
-    await writeFile(artifact, 'abc');
-    const result = spawnSync('python3', [path.join(root, 'scripts/build-record.py'), artifact], {
-      env: { ...process.env, ASTRBOT_SOURCE_GIT_REF: 'a'.repeat(40), PATH: path.join(root, 'bin') + ':' + process.env.PATH },
-      encoding: 'utf8',
-    });
-    assert.equal(result.status, 0, result.stderr);
-    const record = JSON.parse(await readFile(path.join(root, 'dist/build-record.json'), 'utf8'));
-    assert.equal(record.sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-    assert.equal(record.coreCommit, 'a'.repeat(40));
-    assert.equal(record.desktopCommit, 'b'.repeat(40));
-    assert.deepEqual(record.pythonPackages, [{ name: 'example', version: '1.0' }]);
-    assert.match(record.signing, /not notarized/);
+    await writeFile(path.join(root, 'resources/backend/runtime-manifest.json'), JSON.stringify({
+      python: 'python', sourceCommit: 'c'.repeat(40),
+    }));
+    const result = spawnSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [
+      path.join(root, 'scripts/build-record.py'), path.join(root, 'HaulBot.exe'),
+    ], { env: { ...process.env, ASTRBOT_SOURCE_GIT_REF: 'a'.repeat(40) }, encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Packaged Core source does not match the frozen build commit/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

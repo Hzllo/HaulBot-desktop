@@ -70,9 +70,9 @@ test('getNsisDefineValue fails clearly on unsupported target define syntax', () 
 test('windows cleanup script emits diagnostic logging for install root and process termination', async () => {
   const source = await readFile(scriptPath, 'utf8');
 
-  assert.match(source, /Write-Output\s+"\[astrbot-installer\]\s+install root:/);
-  assert.match(source, /Write-Output\s+"\[astrbot-installer\]\s+matched process:/);
-  assert.match(source, /Write-Output\s+"\[astrbot-installer\]\s+stopping process:/);
+  assert.match(source, /Write-Output\s+"\[haulbot-installer\]\s+install root:/);
+  assert.match(source, /Write-Output\s+"\[haulbot-installer\]\s+matched process:/);
+  assert.match(source, /Write-Output\s+"\[haulbot-installer\]\s+stopping process:/);
 });
 
 test('windows cleanup script only matches processes under the provided install root', async () => {
@@ -115,4 +115,25 @@ test('nsis post-install hook removes updater staging without touching user data'
 
   assert.match(postInstallBody, /RmDir\s+\/r\s+"\$INSTDIR\\_up_"/);
   assert.doesNotMatch(postInstallBody, /USERPROFILE|\\\.astrbot/);
+});
+
+test('HaulBot uninstaller only offers deletion of its own data after confirmation', async () => {
+  const source = await readFile(hookPath, 'utf8');
+  const body = extractNsisMacroBody(source, 'NSIS_HOOK_POSTUNINSTALL').join('\n');
+  assert.match(body, /StrCpy\s+\$2\s+"\$0\\\.haulbot"/);
+  assert.doesNotMatch(body, /StrCpy\s+\$\d\s+"[^"\n]*\\\.astrbot/);
+  assert.match(body, /\$DeleteAppDataCheckboxState = 1/);
+  assert.match(body, /\$UpdateMode <> 1/);
+  assert.match(body, /MB_YESNO\|MB_DEFBUTTON2/);
+  assert.ok(body.indexOf('MessageBox') < body.indexOf('RmDir /r "$2"'));
+  assert.match(body, /HaulBot local data/);
+});
+
+test('installer cleanup targets HaulBot and bundled Python rather than the upstream shell', async () => {
+  const source = await readFile(scriptPath, 'utf8');
+  const names = source.match(/\$targetProcessNames\s*=\s*@\(([\s\S]*?)\)/)?.[1];
+  assert.ok(names);
+  assert.match(names, /"HaulBot\.exe"/);
+  assert.match(names, /"python\.exe"/);
+  assert.doesNotMatch(names, /astrbot/i);
 });

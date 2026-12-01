@@ -1,21 +1,51 @@
-name: Build HaulBot macOS arm64 trial
+name: Build HaulBot desktop trial
 
 on:
   workflow_dispatch:
     inputs:
-      core_commit:
-        description: Full commit SHA from Hzllo/AstrBot
-        required: true
+      core_ref:
+        description: Branch, tag or commit from Hzllo/AstrBot
+        required: false
+        default: master
         type: string
 
 permissions:
   contents: read
 
 jobs:
-  build-macos-arm64:
-    runs-on: macos-15
+  resolve-core:
+    runs-on: ubuntu-latest
+    outputs:
+      core_commit: ${{ steps.core.outputs.core_commit }}
+    steps:
+      - uses: actions/checkout@v6.0.2
+      - uses: actions/setup-node@v6.2.0
+        with:
+          node-version: '24.13.0'
+      - name: Freeze Core source once for both installers
+        id: core
+        env:
+          ASTRBOT_SOURCE_GIT_REF: ${{ inputs.core_ref }}
+          ASTRBOT_SOURCE_GIT_URL: https://github.com/Hzllo/AstrBot.git
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/resolve-build-source.mjs "$RUNNER_TEMP/build-source.json"
+          node --input-type=module -e 'import fs from "node:fs"; const source = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/build-source.json", "utf8")); if (!/^[0-9a-f]{40}$/.test(source.sourceCommit)) throw new Error("Invalid Core commit"); fs.appendFileSync(process.env.GITHUB_OUTPUT, "core_commit=" + source.sourceCommit + "\n");'
+
+  build:
+    needs: resolve-core
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos-arm64
+          - os: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
     env:
-      ASTRBOT_SOURCE_GIT_REF: ${{ inputs.core_commit }}
+      ASTRBOT_SOURCE_GIT_REF: ${{ needs.resolve-core.outputs.core_commit }}
       ASTRBOT_SOURCE_GIT_URL: https://github.com/Hzllo/AstrBot.git
     steps:
       - uses: actions/checkout@v6.0.2
@@ -24,10 +54,18 @@ jobs:
           node-version: '24.13.0'
           python-version: '3.12'
           rust-toolchain: '1.93.1'
-      - name: Build internal trial installer
+      - name: Verify packaging behavior
+        run: node --test scripts/build-record.test.mjs scripts/build-windows-x64.test.mjs scripts/ci/build-desktop-tauri-workflow.test.mjs
+      - name: Build macOS arm64 internal trial installer
+        if: runner.os == 'macOS'
+        shell: bash
         run: pnpm run build:macos-arm64
+      - name: Build Windows x64 internal trial installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pnpm run build:windows-x64
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: HaulBot-macos-arm64-trial
+          name: HaulBot-${{ matrix.platform }}-trial
           path: dist/
           if-no-files-found: error

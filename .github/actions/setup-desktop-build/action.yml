@@ -40,9 +40,9 @@ runs:
     - name: Install dependencies (non-Windows)
       if: runner.os != 'Windows'
       shell: bash
-      run: pnpm install
+      run: pnpm install --frozen-lockfile
 
     - name: Install dependencies (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
-      run: pnpm install
+      run: pnpm install --frozen-lockfile

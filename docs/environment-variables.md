@@ -1,6 +1,6 @@
-# AstrBot Desktop 环境变量清单
+# HaulBot Desktop 环境变量清单
 
-更新时间：2026-11-15
+更新时间：2026-12-01
 
 
 ## 1. 桌面运行时直接读取（`src-tauri`）
@@ -40,12 +40,11 @@
 | 变量 | 用途 | 默认值/行为 |
 | --- | --- | --- |
 | `ASTRBOT_SOURCE_DIR` | 源码目录覆盖 | 运行时未设置则自动探测；脚本未设置则用 `vendor/AstrBot` |
-| `ASTRBOT_SOURCE_GIT_URL` | 资源准备时源仓库 URL | 默认 `https://github.com/AstrBotDevs/AstrBot.git` |
-| `ASTRBOT_SOURCE_GIT_REF` | 资源准备时源仓库 ref | 默认空（不强制切 ref） |
+| `ASTRBOT_SOURCE_GIT_URL` | 资源准备时源仓库 URL | 默认 `https://github.com/Hzllo/AstrBot.git` |
+| `ASTRBOT_SOURCE_GIT_REF` | 源仓库分支、tag 或提交 | 默认 `master`；安装包构建在开始时解析并固定实际 SHA |
 | `ASTRBOT_SOURCE_GIT_REF_IS_COMMIT` | 将 ref 明确标记为 commit | 默认关闭 |
-| `ASTRBOT_SOURCE_FORCE_CHECKOUT` | 强制 `git checkout -f` 覆盖本地改动（CI 默认启用） | 默认关闭 |
 | `ASTRBOT_DESKTOP_VERSION` | 桌面版本号覆盖 | 默认读取源码 `pyproject.toml` |
-| `ASTRBOT_DESKTOP_RELEASE_BASE_URL` | dashboard release 跳转基地址 | 默认 `https://github.com/AstrBotDevs/AstrBot-desktop/releases` |
+| `ASTRBOT_DESKTOP_RELEASE_BASE_URL` | dashboard release 跳转基地址 | 默认 `https://github.com/Hzllo/HaulBot-desktop/releases` |
 | `ASTRBOT_DESKTOP_STRICT_BRIDGE_EXPECTATIONS` | bridge 产物校验严格模式 | 默认关闭 |
 | `ASTRBOT_PBS_RELEASE` | python-build-standalone release | 默认 `20260211` |
 | `ASTRBOT_PBS_VERSION` | python-build-standalone Python 版本 | 默认 `3.12.12` |
@@ -71,11 +70,11 @@ Windows 打包模式启动内置 Python 后端时，会从后端子进程环境�
 
 此处理只影响 Windows 内置后端子进程，不修改用户或系统的环境变量，也不清理自定义后端命令、Linux 或 macOS 后端的 `SSLKEYLOGFILE`。检测到继承值时，桌面日志会记录 `clearing inherited SSLKEYLOGFILE for packaged backend runtime`，只记录变量名，不记录变量值或密钥日志路径。
 
-如果旧版本的 `backend.log` 出现 `OPENSSL_Uplink(...,08): no OPENSSL_Applink`，且桌面端提示 `Backend process exited before becoming reachable: exit code: 1`，可以检查启动环境中是否设置了 `SSLKEYLOGFILE`。临时排查时，先完全退出已有的 AstrBot Desktop，再从 PowerShell 启动一个不继承该变量的实例；请将示例路径替换为实际安装路径：
+如果旧版本的 `backend.log` 出现 `OPENSSL_Uplink(...,08): no OPENSSL_Applink`，且桌面端提示 `Backend process exited before becoming reachable: exit code: 1`，可以检查启动环境中是否设置了 `SSLKEYLOGFILE`。临时排查时，先完全退出已有的 HaulBot Desktop，再从 PowerShell 启动一个不继承该变量的实例；请将示例路径替换为实际安装路径：
 
 ```powershell
 Remove-Item Env:SSLKEYLOGFILE -ErrorAction SilentlyContinue
-& "C:\Path\To\AstrBot.exe"
+& "C:\Path\To\HaulBot.exe"
 ```
 
 上述命令只修改当前 PowerShell 的进程环境，并影响之后从该终端启动的子进程，无需删除用户或系统环境变量。通过这种方式启动的后端不会使用该变量写入 TLS 密钥日志。
@@ -88,7 +87,7 @@ Remove-Item Env:SSLKEYLOGFILE -ErrorAction SilentlyContinue
 ~/.haulbot/data/cmd_config.json
 ```
 
-Windows 对应路径通常为 `C:\Users\<用户名>\.astrbot\data\cmd_config.json`。
+Windows 对应路径通常为 `C:\Users\<用户名>\.haulbot\data\cmd_config.json`。
 
 ```json
 {
@@ -99,12 +98,12 @@ Windows 对应路径通常为 `C:\Users\<用户名>\.astrbot\data\cmd_config.jso
 }
 ```
 
-设置后需要完全退出并重新启动 AstrBot Desktop，再通过 `http://<主机内网 IP>:6185/` 访问。开启前请确认系统防火墙允许端口 `6185`，并避免在不可信网络或公网环境暴露该端口。如需恢复默认本机访问，可将 `dashboard.host` 设回 `127.0.0.1` 后重启应用。
+设置后需要完全退出并重新启动 HaulBot Desktop，再通过 `http://<主机内网 IP>:6185/` 访问。开启前请确认系统防火墙允许端口 `6185`，并避免在不可信网络或公网环境暴露该端口。如需恢复默认本机访问，可将 `dashboard.host` 设回 `127.0.0.1` 后重启应用。
 
 环境变量优先级高于 `cmd_config.json`。如果同时设置了 `ASTRBOT_DASHBOARD_HOST` / `DASHBOARD_HOST` 或 `ASTRBOT_DASHBOARD_PORT` / `DASHBOARD_PORT`，桌面端会优先保留环境变量值。
 
 ## 4. HaulBot 构建与发行
 
-ASTRBOT_SOURCE_GIT_REF 在 arm64 打包命令中必须是完整自有 Core commit SHA；默认源为 https://github.com/Hzllo/AstrBot.git。Node 24.13.0、pnpm 10.28.2、Rust 1.93.1，构建用 Python 3.12。
+默认从自有 Core master 构建，开始时固定 SHA 并记录到 dist/build-source.json。ASTRBOT_SOURCE_DIR 仅在明确需要本地源码时指定；取本地干净 HEAD，同时给 ref 时必须匹配，不强制覆盖修改。安装包内核/WebUI均取同一 checkout。Node 24.13.0、pnpm 10.28.2、Rust 1.93.1，构建用 Python 3.12。完整步骤见 [开发文档](development.md#构建与源码选择)。
 
 一期不读取 updater 的 stable/nightly endpoint、官方 updater 公钥或 R2 配置。更新和修复安装都使用自有下载入口。原生自动更新模块由手动分发流程取代。

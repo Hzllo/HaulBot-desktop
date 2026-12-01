@@ -1,139 +1,61 @@
-# AstrBot Desktop 开发与构建说明
+# HaulBot Desktop 开发与构建
 
-本文档面向维护者与贡献者，集中说明本地构建、常用维护命令、版本同步和发布相关约定。
+## 分支与官方同步
 
-如果你只是想下载安装和使用桌面端，请优先阅读仓库根目录的 [`README.md`](../README.md)。
+本仓 origin 是 Hzllo/HaulBot-desktop；upstream 是 AstrBotDevs/AstrBot-desktop。
 
-## 1. 开发环境
+| 分支 | 职责 |
+| --- | --- |
+| main | 只同步 upstream/main，保留官方桌面历史 |
+| master | HaulBot 产品基线，集成已验证的定制需求 |
+| feat/*、fix/* | 从最新 master 创建，实施、测试和修复需求 |
 
-建议先准备以下工具：
+用户授权 Git 操作后，先检查工作树，再拉取 origin/master 并创建需求分支。官方升级先快进同步 main，再从 master 创建同步需求分支、合并 main、处理冲突；测试与复审通过后才合入 master。main 不承载定制开发。不要强制同步覆盖 master，也不要把官方新版本自动合入产品。
 
-- Node.js
-- `pnpm`
-- Rust toolchain
-- Tauri 所需系统依赖
+核心与 WebUI 由独立的 Hzllo/AstrBot 维护，其 main 跟踪官方 AstrBot master，master 保存产品定制。跨仓变化逐仓提交和验证；桌面安装包始终使用一份固定核心源码生成内核与 WebUI。
 
-可先运行下面的命令检查本机工具链：
+## 开发与验证
 
-```bash
-make doctor
-```
+安装 Node 24.13.0、pnpm 10.28.2、Python 3.12、Rust 1.93.1 及 Tauri 平台依赖。版本以 package.json、Cargo.toml 和 CI 为准。
 
-## 2. 快速开始
+    pnpm install --frozen-lockfile
+    pnpm run prepare:resources
+    pnpm run dev
 
-推荐直接使用 Makefile：
+只做资源准备时可使用 prepare:webui 或 prepare:backend；完整发行必须一起生成并验证。修改 Core/WebUI 时在核心仓库开发和验证，不在 vendor 缓存中保存需求代码。
 
-```bash
-make deps
-make prepare
-make dev
-make build
-```
+    pnpm run test:prepare-resources
+    make lint
+    make test
 
-常见含义：
+开发编码 → 单元及相关回归测试 → 独立复审 → 修复 → 重新验证 → 安装验收。原生单元测试需要资源占位或实际准备好的资源，发行构建必须使用真实资源。新增脚本应至少覆盖一次真实行为校验，不能仅检查源码字符串。
 
-- `make deps`：安装前端/脚本依赖。
-- `make prepare`：准备 WebUI 与后端运行时资源。
-- `make dev`：启动 Tauri 开发模式。
-- `make build`：执行正式构建。
+## 构建与源码选择
 
-构建产物默认位于：
+默认从 https://github.com/Hzllo/AstrBot.git 的 master 获取源码，缓存到本仓 vendor/AstrBot。构建入口运行 scripts/resolve-build-source.mjs，在资源准备前固定提交并写入 dist/build-source.json；同一安装包的内核与 WebUI 使用该提交。源码 URL、下载目录和产品分支是三个不同概念。
 
-```text
-src-tauri/target/release/bundle/
-```
+macOS Apple Silicon 上：
 
-## 3. 常用维护命令
+    pnpm run build:macos-arm64
 
-```bash
-make help
-make lint
-make test
-make doctor
-make clean
-make prune
-```
+Windows x64 上使用 PowerShell 7：
 
-- `make lint`
-  - 执行 `cargo fmt --check`
-  - 执行 `cargo clippy --locked --all-targets -- -D warnings`
-- `make test`
-  - 执行 Rust 全量单元测试（`cargo test --locked`）
-  - 若本机有 `pnpm`，执行资源准备脚本行为测试（`pnpm run test:prepare-resources`）
-- `make prune`
-  - 清理较大的本地 runtime / vendor 缓存，便于回收磁盘空间
+    pnpm run build:windows-x64
 
-## 4. 版本同步
+指定历史 tag/提交或需求分支时设置 ASTRBOT_SOURCE_GIT_REF；显式设置 ASTRBOT_SOURCE_DIR 可用独立的本地源码 checkout。仅给本地目录时取其 HEAD；同时给 ref 时，HEAD 必须与 ref 对应提交一致。发行源码必须干净，构建不会强制覆盖本地修改，也不会自动使用相邻的核心目录。
 
-- `make update`
-  - 从上游 AstrBot 同步版本信息，适合日常更新。
-- `make sync-version`
-  - 从当前解析到的 AstrBot 源码同步版本。
-- `make build`
-  - 默认使用当前 `package.json` 的版本，可通过环境变量覆盖。
+Desktop 与所选 Core 版本必须相同。若核心版本变化，先执行 pnpm run sync:version（使用相同来源参数）、验证并提交四处版本文件，再重新打包；发行脚本不会用未提交版本漂移生成源码包。
 
-桌面端版本会同步到：
+macOS 脚本产出 DMG，Windows 脚本产出 NSIS exe。dist 中同时保存 SHA-256、对应 Core/Desktop 源码 zip、构建记录及所选核心提交。构建前后检查源码洁净与提交，Cargo 使用 --locked；Mac 同时执行嵌套签名、应用签名验证及 DMG 完整性验证。生成目录均不入 Git。
 
-- `package.json`
-- `src-tauri/Cargo.toml`
-- `src-tauri/Cargo.lock`（桌面 crate 的版本条目）
-- `src-tauri/tauri.conf.json`
+### CI 与发行
 
-## 5. 常用环境变量
+.github/workflows/build-desktop-tauri.yml 仅由 workflow_dispatch 手动触发，core_ref 默认 master。先在单个 job 解析固定 Core SHA，再传给 Windows/macOS 构建，避免两个安装包选择不同的 master 提交。只上传 Actions artifacts，不自动创建 GitHub Release，也不自动同步官方源码。
 
-常见变量包括：
+内部试用 Windows 包未签名，Mac 使用 ad-hoc 签名且不公证；正式对外发行需完成相应签名、公证和目标系统安装验收。更新采用完整安装包覆盖安装，数据保持在 ~/.haulbot。首包用户提供的 ICO 最大为 64×64，App 图标为该位图缩放，不能视为高清母版。
 
-- `ASTRBOT_SOURCE_GIT_URL` / `ASTRBOT_SOURCE_GIT_REF`
-- `ASTRBOT_SOURCE_DIR`
-- `ASTRBOT_BUILD_SOURCE_DIR`
-- `ASTRBOT_DESKTOP_VERSION`
+### 资源安全边界
 
-完整环境变量清单请查看：
+现有资源校验继续保留：Core 最低能力版本、WebUI assets/version、index/入口摘要、runtime-manifest.json 和可执行文件绑定，以及运行中版本与资源核对。打包态不混用不同资源根。运行流程见 [架构](architecture.md)，变量见 [环境变量](environment-variables.md)。
 
-- [`docs/environment-variables.md`](./environment-variables.md)
-
-示例：
-
-```bash
-make update
-make update ASTRBOT_SOURCE_GIT_REF=v4.26.0
-make build ASTRBOT_SOURCE_GIT_REF=v4.26.0 ASTRBOT_DESKTOP_VERSION=v4.26.0
-make build ASTRBOT_BUILD_SOURCE_DIR=/path/to/AstrBot
-```
-
-正式打包要求 AstrBot Core `>=4.26.0`。这是 `/api/v1/stats/versions` 首次可用于 Desktop 启动期 Core/code/WebUI 身份核对的版本；更早的 Core 会在 packaged resource 准备开始时明确失败。`make dev` 的开发启动计划和显式配置的外部 backend 不使用这条 packaged identity 门禁。
-
-如果需要清理构建相关环境变量：
-
-```bash
-make clean-env
-source .astrbot-reset-env.sh
-```
-
-## 6. 构建与资源准备流程
-
-`src-tauri/tauri.conf.json` 配置了：
-
-```text
-beforeBuildCommand = pnpm run prepare:resources
-```
-
-构建时会自动完成以下步骤：
-
-1. 拉取或更新 AstrBot 源码。
-2. 校验 packaged Core 至少为 `4.26.0`。
-3. 从同一个 source checkout 构建并同步 `resources/webui`，写入 `assets/version`，校验 index 与本地 JavaScript/CSS 入口。
-4. 准备 `resources/backend`（包括运行时与启动脚本），生成包含 Desktop/Core/source identity 的 `runtime-manifest.json`。
-5. 把 WebUI version/index/入口摘要写入最终 manifest，并再次校验整套资源。
-6. `src-tauri/build.rs` 把最终 manifest 的 SHA-256 编入可执行文件；release 构建缺少 manifest 时失败。
-7. 执行 Tauri 打包。
-
-运行时不会把 direct 与 `_up_/resources` 下的 backend/WebUI 混用。打包启动计划只接受 manifest 摘要与当前可执行文件一致的完整资源根，并在导航前核对运行中 backend 的公开版本、served index 和入口资产。主窗口 URL 使用该 manifest 摘要作为 `astrbot_bundle` 缓存身份。
-
-补充说明：主窗口当前显式设置了 `backgroundThrottling = "disabled"`，用于缓解 macOS 上窗口隐藏或转入后台后 `WKWebView` 被系统节流/挂起导致的前端假死问题。根据当前 Tauri 2 配置能力，该选项在 macOS 14+ 上生效；更早版本的 macOS 会回退到系统默认后台策略。
-
-## 7. HaulBot CI 与内部试用发行
-
-使用根 README 的 pnpm run build:macos-arm64；必须传完整自有 Core commit SHA。脚本验证源码干净、准备同源资源、运行后端 smoke、签名、构建 App/DMG，并输出源码及构建记录。先提交版本同步和源码修改再打包。
-
-一期不使用上游 stable/nightly/R2 自动发布。build-desktop-tauri.yml 只允许人工传 SHA，构建 macOS arm64 并上传 Actions artifact，不发布 GitHub Release。应用只提供手动下载和修复入口，不检查或安装官方更新。Tauri updater 密钥与自动更新资产不再用于本产品。
+附带源码 LICENSE、版权说明及第三方声明保持原文；产品界面的推广/外链移除不改变对应源码交付要求。

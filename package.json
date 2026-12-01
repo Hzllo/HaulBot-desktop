@@ -12,7 +12,8 @@
     "prepare:resources": "node scripts/prepare-resources.mjs all",
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:macos-arm64": "bash scripts/build-macos-arm64.sh"
+    "build:macos-arm64": "bash scripts/build-macos-arm64.sh",
+    "build:windows-x64": "pwsh -NoProfile -File scripts/build-windows-x64.ps1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.10.0",
