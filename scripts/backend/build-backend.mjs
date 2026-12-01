@@ -50,6 +50,10 @@ const requiredSourceEntries = [
   'main.py',
   'requirements.txt',
   'LICENSE',
+  'FIRST_NOTICE.md',
+  'FIRST_NOTICE.en-US.md',
+  'FIRST_NOTICE.ja-JP.md',
+  'FIRST_NOTICE.ru-RU.md',
   'samples/stt_health_check.wav',
 ];
 const optionalSourceEntries = ['changelogs'];
