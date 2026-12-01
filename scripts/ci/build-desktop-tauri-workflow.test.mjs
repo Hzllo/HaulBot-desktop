@@ -25,7 +25,7 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
   assert.equal(job.env.ASTRBOT_SOURCE_GIT_REF, '${{ needs.resolve-core.outputs.core_commit }}');
   assert.equal(job.env.ASTRBOT_SOURCE_GIT_URL, 'https://github.com/Hzllo/AstrBot.git');
   assert.deepEqual(job.strategy.matrix.include, [
-    { os: 'macos-15', platform: 'macos-arm64' },
+    { os: 'macos-26', platform: 'macos-arm64' },
     { os: 'windows-2025', platform: 'windows-x64' },
   ]);
   for (const command of ['pnpm run build:macos-arm64', 'pnpm run build:windows-x64']) {
