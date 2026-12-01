@@ -76,6 +76,9 @@ $source = $source.Remove($guard.Extent.StartOffset, $guard.Extent.EndOffset - $g
 [IO.File]::WriteAllText($scriptPath, $source)
 try {
     & $scriptPath
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
 } finally {
     ConvertTo-Json -Depth 5 -InputObject $global:Commands.ToArray() | Set-Content (Join-Path $Root 'commands.json')
 }
