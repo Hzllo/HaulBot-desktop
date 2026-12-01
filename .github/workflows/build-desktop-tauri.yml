@@ -71,6 +71,13 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: pnpm run build:windows-x64
+      - name: Show Windows build source changes on failure
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git status --short
+          git ls-files --eol src-tauri/Cargo.toml
+          git diff --no-ext-diff -- src-tauri/Cargo.toml
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: HaulBot-${{ matrix.platform }}-trial

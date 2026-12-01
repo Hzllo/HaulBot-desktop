@@ -48,6 +48,8 @@ Desktop 与所选 Core 版本必须相同。若核心版本变化，先执行 pn
 
 macOS 脚本产出 DMG，Windows 脚本产出 NSIS exe。dist 中同时保存 SHA-256、对应 Core/Desktop 源码 zip、构建记录及所选核心提交。构建前后检查源码洁净与提交，Cargo 使用 --locked；Mac 同时执行嵌套签名、应用签名验证及 DMG 完整性验证。生成目录均不入 Git。
 
+TOML 清单在所有平台统一以 LF 检出，保证 Tauri 序列化的输入格式一致。
+
 ### CI 与发行
 
 .github/workflows/build-desktop-tauri.yml 只在 workflow_dispatch 手动触发时打包，core_ref 默认 master。需求分支修改该工作流文件时只执行语法检查，用于在 fork 中登记并校验工作流，不解析核心或生成安装包。先在单个 job 解析固定 Core SHA，再传给 Windows/macOS 构建，避免两个安装包选择不同的 master 提交。只上传 Actions artifacts，不自动创建 GitHub Release，也不自动同步官方源码。
