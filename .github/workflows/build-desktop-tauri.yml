@@ -1,6 +1,9 @@
 name: Build HaulBot desktop trial
 
 on:
+  push:
+    branches: ['feat/**', 'fix/**']
+    paths: ['.github/workflows/build-desktop-tauri.yml']
   workflow_dispatch:
     inputs:
       core_ref:
@@ -22,7 +25,10 @@ jobs:
       - uses: actions/setup-node@v6.2.0
         with:
           node-version: '24.13.0'
+      - name: Check source resolver syntax
+        run: node --check scripts/resolve-build-source.mjs
       - name: Freeze Core source once for both installers
+        if: github.event_name == 'workflow_dispatch'
         id: core
         env:
           ASTRBOT_SOURCE_GIT_REF: ${{ inputs.core_ref }}
@@ -34,6 +40,7 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; const source = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/build-source.json", "utf8")); if (!/^[0-9a-f]{40}$/.test(source.sourceCommit)) throw new Error("Invalid Core commit"); fs.appendFileSync(process.env.GITHUB_OUTPUT, "core_commit=" + source.sourceCommit + "\n");'
 
   build:
+    if: github.event_name == 'workflow_dispatch'
     needs: resolve-core
     strategy:
       fail-fast: false

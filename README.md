@@ -22,7 +22,7 @@ On x64 Windows with PowerShell 7, run pnpm run build:windows-x64.
 
 By default, builds fetch Hzllo/AstrBot master into vendor/AstrBot and freeze its commit before preparing Core and WebUI. Set ASTRBOT_SOURCE_GIT_REF for a tag or exact commit, or explicitly set ASTRBOT_SOURCE_DIR to use a clean local checkout. No adjacent local repository is required. Desktop/Core/WebUI use the same compatibility version; sync and commit version files before packaging a different Core version. See [development](docs/development.md#构建与源码选择).
 
-Output under dist/: installer, SHA-256, the exact Core/Desktop source archives and a build record with versions, commits, dependencies and signing status. CI is manual and only uploads artifacts; it cannot publish releases or poll upstream tags.
+Output under dist/: installer, SHA-256, the exact Core/Desktop source archives and a build record with versions, commits, dependencies and signing status. CI builds are manual and only upload artifacts; requirement changes to the packaging workflow itself run a syntax check. CI cannot publish releases or poll upstream tags.
 
 The supplied replacement ICO includes a 64×64 master. UI images preserve its square canvas; native icons scale it with padding. A high-resolution original is still required for formal release. Artwork is preserved under branding/.
 

@@ -12,6 +12,6 @@ Windows 试用包未签名，Mac 试用包采用 ad-hoc 签名且尚未 Apple �
 
 桌面构建默认下载 Hzllo/AstrBot master 到 vendor/AstrBot，并在开始时固定 SHA，内核与 WebUI 使用同一份源码。可显式指定 ASTRBOT_SOURCE_GIT_REF 或本地 ASTRBOT_SOURCE_DIR；没有相邻本地仓库也能构建。完整步骤见 [开发文档](docs/development.md#构建与源码选择)。
 
-产物位于 dist/，含校验和、精确源码归档和构建记录。CI 人工触发，先选定一个核心 SHA 再构建 Windows/macOS，只上传 artifact，不自动发布。
+产物位于 dist/，含校验和、精确源码归档和构建记录。CI 打包由人工触发，先选定一个核心 SHA 再构建 Windows/macOS，只上传 artifact，不自动发布；需求分支修改打包工作流文件时只运行语法检查。
 
 新品牌 ICO 最大为64×64，界面保持正方形画布及等比例显示；原生图标为其缩放版本，正式发行仍需高清母版。

@@ -5,7 +5,11 @@ import { parse } from 'yaml';
 
 test('HaulBot packaging freezes one Core commit for manual Windows and macOS artifacts', async () => {
   const workflow = parse(await readFile('.github/workflows/build-desktop-tauri.yml', 'utf8'));
-  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  assert.deepEqual(Object.keys(workflow.on), ['push', 'workflow_dispatch']);
+  assert.deepEqual(workflow.on.push, {
+    branches: ['feat/**', 'fix/**'],
+    paths: ['.github/workflows/build-desktop-tauri.yml'],
+  });
   assert.equal(workflow.on.workflow_dispatch.inputs.core_ref.default, 'master');
   assert.equal(workflow.on.workflow_dispatch.inputs.core_ref.required, false);
   assert.equal(workflow.permissions.contents, 'read');
@@ -13,8 +17,10 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
   const resolve = workflow.jobs['resolve-core'];
   assert.equal(resolve.outputs.core_commit, '${{ steps.core.outputs.core_commit }}');
   assert.ok(resolve.steps.some(step => step.run?.includes('node scripts/resolve-build-source.mjs')));
+  assert.equal(resolve.steps.find(step => step.id === 'core').if, "github.event_name == 'workflow_dispatch'");
   assert.equal(resolve.steps.find(step => step.id === 'core').env.ASTRBOT_SOURCE_GIT_REF, '${{ inputs.core_ref }}');
   const job = workflow.jobs.build;
+  assert.equal(job.if, "github.event_name == 'workflow_dispatch'");
   assert.equal(job.needs, 'resolve-core');
   assert.equal(job.env.ASTRBOT_SOURCE_GIT_REF, '${{ needs.resolve-core.outputs.core_commit }}');
   assert.equal(job.env.ASTRBOT_SOURCE_GIT_URL, 'https://github.com/Hzllo/AstrBot.git');

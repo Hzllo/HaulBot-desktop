@@ -36,11 +36,6 @@ const runPnpmChecked = (args, cwd, envExtra = {}) => {
 };
 
 const ensurePackageInstall = (packageDir, installLabel) => {
-  const nodeModulesDir = path.join(packageDir, 'node_modules');
-  if (existsSync(nodeModulesDir)) {
-    return;
-  }
-
   console.log(`[prepare-resources] Installing dependencies for ${installLabel} ...`);
   const lockfilePath = path.join(packageDir, 'pnpm-lock.yaml');
   const installArgs = ['--dir', packageDir, 'install'];
