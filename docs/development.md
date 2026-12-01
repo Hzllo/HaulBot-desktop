@@ -52,7 +52,7 @@ macOS 脚本产出 DMG，Windows 脚本产出 NSIS exe。dist 中同时保存 SH
 
 .github/workflows/build-desktop-tauri.yml 只在 workflow_dispatch 手动触发时打包，core_ref 默认 master。需求分支修改该工作流文件时只执行语法检查，用于在 fork 中登记并校验工作流，不解析核心或生成安装包。先在单个 job 解析固定 Core SHA，再传给 Windows/macOS 构建，避免两个安装包选择不同的 master 提交。只上传 Actions artifacts，不自动创建 GitHub Release，也不自动同步官方源码。
 
-内部试用 Windows 包未签名，Mac 使用 ad-hoc 签名且不公证；正式对外发行需完成相应签名、公证和目标系统安装验收。更新采用完整安装包覆盖安装，数据保持在 ~/.haulbot。首包用户提供的 ICO 最大为 64×64，App 图标为该位图缩放，不能视为高清母版。
+内部试用 Windows 包未签名，Mac 使用 ad-hoc 签名且不公证；正式对外发行需完成相应签名、公证和目标系统安装验收。更新采用完整安装包覆盖安装，数据保持在 ~/.haulbot。应用与安装器采用原白底圆角图标；界面和启动标识使用用户提供的 ICO，最大为 64×64，不能视为高清母版。
 
 ### 资源安全边界
 

@@ -24,7 +24,7 @@ By default, builds fetch Hzllo/AstrBot master into vendor/AstrBot and freeze its
 
 Output under dist/: installer, SHA-256, the exact Core/Desktop source archives and a build record with versions, commits, dependencies and signing status. CI builds are manual and only upload artifacts; requirement changes to the packaging workflow itself run a syntax check. CI cannot publish releases or poll upstream tags.
 
-The supplied replacement ICO includes a 64×64 master. UI images preserve its square canvas; native icons scale it with padding. A high-resolution original is still required for formal release. Artwork is preserved under branding/.
+Native application and installer icons use the original white rounded square artwork. UI and startup marks use the supplied ICO, which is at most 64×64, and preserve its square canvas. Artwork is kept under branding/ and src-tauri/icons/.
 
 ## Maintaining the fork
 
