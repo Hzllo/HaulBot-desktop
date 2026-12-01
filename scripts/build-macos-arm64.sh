@@ -50,7 +50,8 @@ if [ -n "$(git -C "$ASTRBOT_SOURCE_DIR" status --porcelain --untracked-files=nor
   exit 1
 fi
 node scripts/ci/backend-smoke-test.mjs --label haulbot-macos-arm64
-APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}" bash scripts/ci/codesign-macos-nested.sh resources/backend src-tauri/entitlements.plist
+export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
+bash scripts/ci/codesign-macos-nested.sh resources/backend src-tauri/entitlements.plist
 pnpm exec tauri build --target aarch64-apple-darwin --bundles app --config '{"build":{"beforeBuildCommand":""}}' -- --locked
 if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   echo 'Desktop source changed during packaging; review and commit before rebuilding.' >&2
