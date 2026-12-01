@@ -28,8 +28,12 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
     { os: 'macos-15', platform: 'macos-arm64' },
     { os: 'windows-2025', platform: 'windows-x64' },
   ]);
-  assert.ok(job.steps.some(step => step.run === 'pnpm run build:macos-arm64'));
-  assert.ok(job.steps.some(step => step.run === 'pnpm run build:windows-x64'));
+  for (const command of ['pnpm run build:macos-arm64', 'pnpm run build:windows-x64']) {
+    const buildStep = job.steps.find(step => step.run === command);
+    assert.ok(buildStep);
+    assert.equal(buildStep.env?.GITHUB_TOKEN, '${{ github.token }}');
+  }
+  assert.equal(job.env.GITHUB_TOKEN, undefined);
   assert.ok(job.steps.some(step => step.uses?.startsWith('actions/upload-artifact@')));
   assert.ok(!JSON.stringify(workflow).includes('gh release'));
 });

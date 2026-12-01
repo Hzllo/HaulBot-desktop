@@ -66,10 +66,14 @@ jobs:
       - name: Build macOS arm64 internal trial installer
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm run build:macos-arm64
       - name: Build Windows x64 internal trial installer
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm run build:windows-x64
       - name: Show Windows build source changes on failure
         if: failure() && runner.os == 'Windows'
