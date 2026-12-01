@@ -40,13 +40,15 @@ if ((Get-Content -Raw package.json | ConvertFrom-Json).version -ne $source.coreV
 }
 
 function Assert-BuildSources {
-    if ((Invoke-Checked git @('rev-parse', 'HEAD')).Trim() -ne $desktopCommit -or
-        (Invoke-Checked git @('status', '--porcelain', '--untracked-files=normal'))) {
-        throw 'Desktop source changed during packaging; review and commit before rebuilding.'
+    $currentDesktopCommit = (Invoke-Checked git @('rev-parse', 'HEAD')).Trim()
+    $desktopChanges = @(Invoke-Checked git @('status', '--porcelain', '--untracked-files=normal'))
+    if ($currentDesktopCommit -ne $desktopCommit -or $desktopChanges.Count -gt 0) {
+        throw "Desktop source changed during packaging; review and commit before rebuilding.`nExpected commit: $desktopCommit`nActual commit: $currentDesktopCommit`nGit status:`n$($desktopChanges -join "`n")"
     }
-    if ((Invoke-Checked git @('-C', $source.sourceDir, 'rev-parse', 'HEAD')).Trim() -ne $source.sourceCommit -or
-        (Invoke-Checked git @('-C', $source.sourceDir, 'status', '--porcelain', '--untracked-files=normal'))) {
-        throw 'Core source changed during packaging; review and commit before rebuilding.'
+    $currentCoreCommit = (Invoke-Checked git @('-C', $source.sourceDir, 'rev-parse', 'HEAD')).Trim()
+    $coreChanges = @(Invoke-Checked git @('-C', $source.sourceDir, 'status', '--porcelain', '--untracked-files=normal'))
+    if ($currentCoreCommit -ne $source.sourceCommit -or $coreChanges.Count -gt 0) {
+        throw "Core source changed during packaging; review and commit before rebuilding.`nExpected commit: $($source.sourceCommit)`nActual commit: $currentCoreCommit`nGit status:`n$($coreChanges -join "`n")"
     }
 }
 

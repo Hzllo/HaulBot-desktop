@@ -25,7 +25,10 @@ function git {
     if ($args -contains 'rev-parse') { if ($isCore) { return 'a' * 40 }; return 'b' * 40 }
     if ($args -contains 'status') {
         $target = if ($isCore) { 'core' } else { 'desktop' }
-        if ($Scenario -eq "$global:Phase-$target") { return ' M changed' }
+        if ($Scenario -eq "$global:Phase-$target") {
+            if ($isCore) { return ' M dashboard/package.json' }
+            return ' M src-tauri/Cargo.toml'
+        }
         return
     }
     if ($args -contains 'archive') {
@@ -96,6 +99,12 @@ try {
       } else {
         assert.notEqual(result.status, 0);
         assert.match(result.stderr, scenario === 'command-failure' ? /Command failed: pnpm/ : new RegExp(`${scenario.endsWith('core') ? 'Core' : 'Desktop'} source changed during packaging`));
+        if (scenario !== 'command-failure') {
+          const commit = (scenario.endsWith('core') ? 'a' : 'b').repeat(40);
+          assert.match(result.stderr, new RegExp(`Expected commit: ${commit}`));
+          assert.match(result.stderr, new RegExp(`Actual commit: ${commit}`));
+          assert.match(result.stderr, scenario.endsWith('core') ? /dashboard\/package\.json/ : /src-tauri\/Cargo\.toml/);
+        }
       }
     } finally {
       await rm(root, { recursive: true, force: true });
