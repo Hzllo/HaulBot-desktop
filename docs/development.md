@@ -63,6 +63,7 @@ macOS 脚本产出 DMG，Windows 脚本产出 NSIS exe。dist 中同时保存 SH
 归档按固定 SHA-256 缓存在 `runtime/feishu-archives/<sha256>`，可按脚本声明的官方 URL 提前下载并以摘要命名；缓存命中仍校验摘要，缓存损坏即失败。缓存缺失时获取官方归档，验证通过才写入缓存。此目录属于构建缓存，不进入 Git 或发行包；飞书资源准备先于耗时的 OpenViking 原生编译，避免归档下载失败后重复编译。
 依赖只写入复制后的资源目录，worker 当前只使用 Node 内置模块，不运行 npm 安装，也不修改 Core checkout。
 Mac 嵌套签名后刷新二进制摘要，再运行 Rust 资源校验单测与编译；构建记录区分宿主工具链与随包 Node/CLI，并保留来源、许可证、目标架构和最终文件摘要。
+Mac 发行入口固定 `CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none` 和 `CARGO_PROFILE_RELEASE_STRIP=none`，避免 macOS 27 拒绝装载 Rust strip 后的 proc-macro 动态库（LINKEDIT 字符串表未对齐）。
 
 OpenViking 从固定 Core checkout 的 `third_party/openviking` 源码副本构建，保留其 AGPL 许可证和上游来源记录。
 资源准备把源码复制到临时构建目录，创建仅构建时使用的临时 venv，安装固定 CMake/maturin/setuptools 工具后生成本机 Core 与 SDK wheel；完成即删除该环境，不随包复制。Rust 1.93.1 和 C/C++ 编译器由构建机提供，不下载另一份 OpenViking Python 实现或覆盖源码。
