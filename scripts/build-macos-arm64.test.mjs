@@ -67,6 +67,7 @@ test('macOS finalizes signed runtime hashes and checks them before compiling the
     assert.equal(result.status, 0, result.stderr);
     assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::employee/);
     assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::memory/);
+    assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::official_knowledge_base/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -127,6 +127,9 @@ Windows 安装清理也覆盖安装根内的 Node/CLI；worker 的 stdin EOF 和
 manifest 的 `memory` 记录来源、平台、模型和逐文件摘要；Node 资源检查与 Rust 启动检查均验证路径归属、native 必需组件和内容摘要，拒绝未登记文件。
 签名后定稿只允许 native 库字节变化，拒绝同期修改模型或 Python 源码；最终 manifest 仍与桌面可执行文件绑定。
 
+官方知识库文档来自同一 Core 提交内的 `astrbot/core/knowledge_base/official_documents/`，复制到 `backend/app/` 下的同名目录。`official-knowledge-base.mjs` 对照源目录生成必需的 `officialKnowledgeBase` 清单，记录名称、包内根目录以及相对该目录的文件路径和 SHA-256。
+文档递归枚举且不限制扩展名；Node 资源检查、CI 冒烟与 `launch_plan.rs` 拒绝漏文件、额外文件、摘要变化、非法路径和文档目录链上的符号链接。构建记录保留完整清单，清单继续由桌面可执行文件的 manifest 摘要绑定。
+
 Core 的记忆模块管理 OpenViking 启停及父进程失联清理；Rust 继续只托管一个 Core Child，不解析业务模型配置。
 关闭长期记忆不关闭知识库共享的向量模型。用户记忆和队列存放于 `~/.haulbot`；包内模型与代码只读，运行时禁写 pyc。
 

@@ -98,6 +98,7 @@ try {
         assert.ok(commands.some(args => args.includes('--locked') && args.includes('nsis')));
         assert.ok(commands.some(args => args.includes('scripts/ci/backend-smoke-test.mjs')));
         assert.ok(commands.some(args => args.includes('launch_plan::tests::employee') && args.includes('--locked')));
+        assert.ok(commands.some(args => args.includes('launch_plan::tests::official_knowledge_base') && args.includes('--locked')));
         const archives = commands.filter(args => args.includes('archive'));
         assert.equal(archives.length, 2);
         assert.equal(archives[0].at(-1), 'a'.repeat(40));

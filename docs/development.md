@@ -75,6 +75,10 @@ OpenViking 依赖按两平台锁文件写入 `backend/memory/site-packages`，�
 构建记录保存 vendored 源码树摘要、本机构建 wheel 摘要、模型 revision/摘要、依赖和许可证；构建输出不入 Git。
 记忆资源的源构建和离线模型装载是发行门禁，不以模拟构建测试代替真实目标机器验证。
 
+官方知识库文档由所选 Core 提交中的 `astrbot/core/knowledge_base/official_documents/` 维护；新增、修改或删除文档应在 Core 仓库提交，再固定该提交构建。目录递归收录全部文件，保留嵌套路径，不维护固定文件数或扩展名白名单。
+`scripts/backend/official-knowledge-base.mjs` 从 Core 源目录生成逐文件 SHA-256 清单，并与复制后的 `backend/app/astrbot/core/knowledge_base/official_documents/` 对照，漏复制、内容变化、额外文件或符号链接均失败。
+最终 manifest 必须包含 `officialKnowledgeBase`：名称为“官方知识库”，`path` 为包内目录，`files[].path` 相对该文档目录。资源检查、CI 冒烟和 Rust 打包启动校验沿用同一契约；构建记录保存完整清单。无需增加环境变量，Core 源码运行直接读取模块相邻文档目录。
+
 TOML 清单在所有平台统一以 LF 检出，保证 Tauri 序列化的输入格式一致。
 
 ### CI 与发行

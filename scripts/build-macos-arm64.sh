@@ -55,6 +55,7 @@ fi
 cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo test --manifest-path src-tauri/Cargo.toml --locked launch_plan::tests::employee
 cargo test --manifest-path src-tauri/Cargo.toml --locked launch_plan::tests::memory
+cargo test --manifest-path src-tauri/Cargo.toml --locked launch_plan::tests::official_knowledge_base
 pnpm exec tauri build --target aarch64-apple-darwin --bundles app --config '{"build":{"beforeBuildCommand":""}}' -- --locked
 if [ "$(git rev-parse HEAD)" != "$desktop_commit" ] ||
    [ -n "$(git status --porcelain --untracked-files=normal)" ]; then

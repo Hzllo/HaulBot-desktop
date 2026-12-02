@@ -29,6 +29,7 @@ record = {
         ["git", "rev-parse", "HEAD"], cwd=root, text=True
     ).strip(),
     "resourceManifest": manifest,
+    "officialKnowledgeBase": manifest["officialKnowledgeBase"],
     "signing": "unsigned; internal trial"
     if artifact.suffix.lower() == ".exe"
     else "Developer ID"

@@ -40,6 +40,14 @@ pub(crate) struct RuntimeManifest {
     pub(crate) webui: Option<RuntimeWebuiAttestation>,
     pub(crate) feishu_employee: Option<RuntimeFeishuEmployee>,
     pub(crate) memory: Option<RuntimeMemory>,
+    pub(crate) official_knowledge_base: RuntimeOfficialKnowledgeBase,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct RuntimeOfficialKnowledgeBase {
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) files: Vec<RuntimeWebuiEntryDigest>,
 }
 
 #[derive(Debug, Deserialize)]

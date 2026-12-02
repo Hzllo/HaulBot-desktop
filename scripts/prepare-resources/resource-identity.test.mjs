@@ -42,6 +42,9 @@ const createBundleFixture = async ({
   await writeFile(path.join(assetsDir, 'index-b2.css'), 'body {}\n', 'utf8');
   await writeFile(path.join(pythonDir, 'python3'), '', 'utf8');
   await writeFile(path.join(backendDir, 'launch_backend.py'), '', 'utf8');
+  const officialDocuments = path.join(backendDir, 'app/astrbot/core/knowledge_base/official_documents');
+  await mkdir(officialDocuments, { recursive: true });
+  await writeFile(path.join(officialDocuments, 'guide.md'), 'abc');
   await writeWebuiVersionMarker({ webuiDir, coreVersion });
   await writeFile(
     path.join(backendDir, 'runtime-manifest.json'),
@@ -54,6 +57,10 @@ const createBundleFixture = async ({
       coreVersion,
       sourceRef: `v${coreVersion}`,
       sourceCommit: 'a'.repeat(40),
+      officialKnowledgeBase: {
+        name: '官方知识库', path: 'app/astrbot/core/knowledge_base/official_documents',
+        files: [{ path: 'guide.md', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }],
+      },
     })}\n`,
     'utf8',
   );
@@ -137,6 +144,21 @@ test('a bundled employee worker cannot bypass its runtime attestation', async ()
     await assert.rejects(validatePreparedResourceBundle({
       projectRoot: fixture.projectRoot, desktopVersion: '4.27.4', coreVersion: '4.27.4',
     }), /Missing Feishu runtime attestation/);
+  } finally {
+    await rm(fixture.projectRoot, { recursive: true, force: true });
+  }
+});
+
+test('prepared resources require the official knowledge-base attestation', async () => {
+  const fixture = await createBundleFixture();
+  try {
+    const manifestPath = path.join(fixture.backendDir, 'runtime-manifest.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    delete manifest.officialKnowledgeBase;
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    await assert.rejects(validatePreparedResourceBundle({
+      projectRoot: fixture.projectRoot, desktopVersion: '4.27.4', coreVersion: '4.27.4',
+    }), /Missing or invalid official knowledge-base attestation/);
   } finally {
     await rm(fixture.projectRoot, { recursive: true, force: true });
   }

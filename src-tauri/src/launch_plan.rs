@@ -9,7 +9,9 @@ use sha2::{Digest, Sha256};
 use tauri::AppHandle;
 
 use crate::{
-    app_types::{RuntimeFeishuEmployee, RuntimeMemory, RuntimeWebuiEntryDigest},
+    app_types::{
+        RuntimeFeishuEmployee, RuntimeMemory, RuntimeOfficialKnowledgeBase, RuntimeWebuiEntryDigest,
+    },
     backend, packaged_webui,
     runtime_paths::{self, PackagedResourceLocation},
     LaunchPlan, RuntimeManifest, RuntimeWebuiAttestation,
@@ -21,6 +23,7 @@ const PACKAGED_RUNTIME_MANIFEST_SHA256: &str = env!("ASTRBOT_RUNTIME_MANIFEST_SH
 const FEISHU_PLUGIN_PATH: &str = "app/astrbot/builtin_stars/haulbot_feishu_employee";
 const MEMORY_WORKER_PATH: &str = "app/astrbot/core/memory/worker.py";
 const EMBEDDING_MODEL_PATH: &str = "models/bge-small-zh-v1.5-f16.gguf";
+const OFFICIAL_DOCUMENTS_PATH: &str = "app/astrbot/core/knowledge_base/official_documents";
 
 fn should_attempt_packaged_launch(debug_assertions_enabled: bool) -> bool {
     !debug_assertions_enabled
@@ -186,6 +189,122 @@ fn memory_tree_files(root: &Path, relative: &str) -> Result<HashSet<String>, Str
         files.extend(memory_tree_files(root, &format!("{relative}/{name}"))?);
     }
     Ok(files)
+}
+
+fn validate_official_knowledge_base(
+    backend_dir: &Path,
+    runtime: &RuntimeOfficialKnowledgeBase,
+) -> Result<(), String> {
+    if runtime.name != "官方知识库"
+        || runtime.path != OFFICIAL_DOCUMENTS_PATH
+        || runtime.files.is_empty()
+    {
+        return Err("Invalid official knowledge-base attestation".to_string());
+    }
+    let mut directory = backend_dir.to_path_buf();
+    for segment in OFFICIAL_DOCUMENTS_PATH.split('/') {
+        directory.push(segment);
+        let metadata = fs::symlink_metadata(&directory).map_err(|error| {
+            format!(
+                "Cannot inspect official knowledge-base directory {}: {error}",
+                directory.display()
+            )
+        })?;
+        if metadata.file_type().is_symlink() {
+            return Err(format!(
+                "Official knowledge-base contains a symlink: {}",
+                directory.display()
+            ));
+        }
+        if !metadata.is_dir() {
+            return Err(format!(
+                "Official knowledge-base directory is not a directory: {}",
+                directory.display()
+            ));
+        }
+    }
+    let mut paths = HashSet::new();
+    for file in &runtime.files {
+        if file.path.trim() != file.path
+            || file.path.contains('\\')
+            || file.path.as_bytes().get(1) == Some(&b':')
+            || file
+                .path
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == "..")
+            || !paths.insert(file.path.clone())
+        {
+            return Err(format!(
+                "Invalid official knowledge-base file path: {}",
+                file.path
+            ));
+        }
+        let relative = Path::new(OFFICIAL_DOCUMENTS_PATH).join(&file.path);
+        let document = resolve_manifest_file(
+            backend_dir,
+            &relative,
+            "officialKnowledgeBase.files[].path",
+            "Official knowledge-base document",
+        )?;
+        if sha256_file(&document)?
+            != normalize_sha256(&file.sha256, "Official knowledge-base file digest")?
+        {
+            return Err(format!(
+                "Official knowledge-base digest mismatch: {}",
+                file.path
+            ));
+        }
+    }
+    let documents = backend_dir.join(OFFICIAL_DOCUMENTS_PATH);
+    let mut pending = vec![String::new()];
+    let mut actual = HashSet::new();
+    while let Some(relative) = pending.pop() {
+        let full = documents.join(&relative);
+        let metadata = fs::symlink_metadata(&full).map_err(|error| {
+            format!(
+                "Cannot inspect official knowledge-base document {}: {error}",
+                full.display()
+            )
+        })?;
+        if metadata.file_type().is_symlink() {
+            return Err(format!(
+                "Official knowledge-base contains a symlink: {}",
+                full.display()
+            ));
+        }
+        if metadata.is_file() {
+            actual.insert(relative);
+        } else if metadata.is_dir() {
+            for entry in fs::read_dir(&full).map_err(|error| {
+                format!(
+                    "Cannot list official knowledge-base documents {}: {error}",
+                    full.display()
+                )
+            })? {
+                let name = entry
+                    .map_err(|error| {
+                        format!("Cannot read official knowledge-base document: {error}")
+                    })?
+                    .file_name()
+                    .into_string()
+                    .map_err(|_| "Invalid official knowledge-base filename")?;
+                pending.push(if relative.is_empty() {
+                    name
+                } else {
+                    format!("{relative}/{name}")
+                });
+            }
+        } else {
+            return Err(format!(
+                "Official knowledge-base document is not a regular file: {}",
+                full.display()
+            ));
+        }
+    }
+    if actual != paths {
+        return Err("Official knowledge-base file inventory mismatch".to_string());
+    }
+    Ok(())
 }
 
 fn validate_memory_runtime(
@@ -482,6 +601,7 @@ fn validate_packaged_resource_candidate(
     })?;
     validate_feishu_runtime(&candidate.backend_dir, manifest.feishu_employee.as_ref())?;
     validate_memory_runtime(&candidate.backend_dir, manifest.memory.as_ref())?;
+    validate_official_knowledge_base(&candidate.backend_dir, &manifest.official_knowledge_base)?;
 
     let expected_desktop_version =
         normalize_resource_version(expected_desktop_version, "running Desktop version")?;
@@ -842,11 +962,25 @@ mod tests {
             format!("{webui_version}\n"),
         )
         .expect("write WebUI version fixture");
+        let official_documents =
+            backend_dir.join("app/astrbot/core/knowledge_base/official_documents");
+        fs::create_dir_all(official_documents.join("nested"))
+            .expect("create official document fixture");
+        fs::write(official_documents.join("nested/guide.pdf"), b"abc")
+            .expect("write official document fixture");
         let manifest = serde_json::json!({
             "python": "python-test",
             "entrypoint": "launch_backend.py",
             "desktopVersion": desktop_version,
             "coreVersion": core_version,
+            "officialKnowledgeBase": {
+                "name": "官方知识库",
+                "path": "app/astrbot/core/knowledge_base/official_documents",
+                "files": [{
+                    "path": "nested/guide.pdf",
+                    "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                }],
+            },
             "webui": {
                 "version": webui_version,
                 "indexSha256": sha256_file(&webui_dir.join("index.html"))
@@ -903,6 +1037,211 @@ mod tests {
     fn candidate_manifest_sha256(candidate: &PackagedResourceCandidate) -> String {
         sha256_file(&candidate.backend_dir.join("runtime-manifest.json"))
             .expect("hash runtime manifest fixture")
+    }
+
+    #[test]
+    fn official_knowledge_base_requires_attestation() {
+        let temp = TempDir::new().unwrap();
+        let candidate = create_bundle_candidate(
+            &temp,
+            "bundle",
+            "direct",
+            DESKTOP_VERSION,
+            CORE_VERSION,
+            CORE_VERSION,
+        );
+        let manifest_path = candidate.backend_dir.join("runtime-manifest.json");
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+        manifest
+            .as_object_mut()
+            .unwrap()
+            .remove("officialKnowledgeBase");
+        fs::write(manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+        let identity = candidate_manifest_sha256(&candidate);
+        let error = validate_packaged_resource_candidate(candidate, DESKTOP_VERSION, &identity)
+            .expect_err("official document attestation is required");
+        assert!(error.contains("officialKnowledgeBase"), "{error}");
+    }
+
+    #[test]
+    fn official_knowledge_base_rejects_changed_documents() {
+        let temp = TempDir::new().unwrap();
+        let candidate = create_bundle_candidate(
+            &temp,
+            "bundle",
+            "direct",
+            DESKTOP_VERSION,
+            CORE_VERSION,
+            CORE_VERSION,
+        );
+        fs::write(
+            candidate
+                .backend_dir
+                .join(OFFICIAL_DOCUMENTS_PATH)
+                .join("nested/guide.pdf"),
+            b"changed",
+        )
+        .unwrap();
+        let identity = candidate_manifest_sha256(&candidate);
+        let error = validate_packaged_resource_candidate(candidate, DESKTOP_VERSION, &identity)
+            .expect_err("changed official documents must fail");
+        assert!(
+            error.contains("Official knowledge-base digest mismatch"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn official_knowledge_base_rejects_unlisted_documents() {
+        let temp = TempDir::new().unwrap();
+        let candidate = create_bundle_candidate(
+            &temp,
+            "bundle",
+            "direct",
+            DESKTOP_VERSION,
+            CORE_VERSION,
+            CORE_VERSION,
+        );
+        fs::write(
+            candidate
+                .backend_dir
+                .join(OFFICIAL_DOCUMENTS_PATH)
+                .join("extra.txt"),
+            b"injected",
+        )
+        .unwrap();
+        let error = validate_fixture_candidate(candidate, DESKTOP_VERSION)
+            .expect_err("unlisted official documents must fail");
+        assert!(
+            error.contains("Official knowledge-base file inventory mismatch"),
+            "{error}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn official_knowledge_base_rejects_symlinked_document_ancestors() {
+        let temp = TempDir::new().unwrap();
+        let candidate = create_bundle_candidate(
+            &temp,
+            "bundle",
+            "direct",
+            DESKTOP_VERSION,
+            CORE_VERSION,
+            CORE_VERSION,
+        );
+        let ancestor = candidate.backend_dir.join("app/astrbot/core");
+        let destination = candidate.backend_dir.join("relocated-core");
+        fs::rename(&ancestor, &destination).unwrap();
+        std::os::unix::fs::symlink(destination, ancestor).unwrap();
+        let error = validate_fixture_candidate(candidate, DESKTOP_VERSION)
+            .expect_err("symlinked official document ancestors must fail");
+        assert!(
+            error.contains("Official knowledge-base contains a symlink"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn official_knowledge_base_rejects_invalid_document_paths_and_digests() {
+        let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let mut cases = Vec::new();
+        for path in [
+            "../guide.pdf",
+            "/guide.pdf",
+            "C:/guide.pdf",
+            "C:\\guide.pdf",
+            "nested//guide.pdf",
+            "nested/./guide.pdf",
+        ] {
+            cases.push(serde_json::json!([{ "path": path, "sha256": digest }]));
+        }
+        cases.push(serde_json::json!([
+            { "path": "nested/guide.pdf", "sha256": digest },
+            { "path": "nested/guide.pdf", "sha256": digest },
+        ]));
+        cases.push(serde_json::json!([{ "path": "nested/guide.pdf", "sha256": "invalid" }]));
+        cases.push(serde_json::json!([]));
+        for files in cases {
+            let temp = TempDir::new().unwrap();
+            let candidate = create_bundle_candidate(
+                &temp,
+                "bundle",
+                "direct",
+                DESKTOP_VERSION,
+                CORE_VERSION,
+                CORE_VERSION,
+            );
+            let manifest_path = candidate.backend_dir.join("runtime-manifest.json");
+            let mut manifest: serde_json::Value =
+                serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+            manifest["officialKnowledgeBase"]["files"] = files;
+            fs::write(manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+            let error = validate_fixture_candidate(candidate, DESKTOP_VERSION)
+                .expect_err("invalid official document manifest must fail");
+            assert!(
+                error.to_lowercase().contains("official knowledge-base"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn official_knowledge_base_rejects_missing_documents() {
+        let temp = TempDir::new().unwrap();
+        let candidate = create_bundle_candidate(
+            &temp,
+            "bundle",
+            "direct",
+            DESKTOP_VERSION,
+            CORE_VERSION,
+            CORE_VERSION,
+        );
+        fs::remove_file(
+            candidate
+                .backend_dir
+                .join(OFFICIAL_DOCUMENTS_PATH)
+                .join("nested/guide.pdf"),
+        )
+        .unwrap();
+        let error = validate_fixture_candidate(candidate, DESKTOP_VERSION)
+            .expect_err("missing official document must fail");
+        assert!(
+            error.contains("Official knowledge-base document is missing"),
+            "{error}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn official_knowledge_base_rejects_symlinked_files_and_directories() {
+        for relative in ["nested/guide.pdf", "nested", ""] {
+            let temp = TempDir::new().unwrap();
+            let candidate = create_bundle_candidate(
+                &temp,
+                "bundle",
+                "direct",
+                DESKTOP_VERSION,
+                CORE_VERSION,
+                CORE_VERSION,
+            );
+            let documents = candidate.backend_dir.join(OFFICIAL_DOCUMENTS_PATH);
+            let original = if relative.is_empty() {
+                documents
+            } else {
+                documents.join(relative)
+            };
+            let target = candidate.backend_dir.join("relocated-document");
+            fs::rename(&original, &target).unwrap();
+            std::os::unix::fs::symlink(target, original).unwrap();
+            let error = validate_fixture_candidate(candidate, DESKTOP_VERSION)
+                .expect_err("symlinked official document must fail");
+            assert!(
+                error.contains("Official knowledge-base contains a symlink"),
+                "{error}"
+            );
+        }
     }
 
     fn validate_fixture_candidate(

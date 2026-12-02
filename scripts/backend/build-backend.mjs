@@ -23,6 +23,7 @@ import { generateRuntimeCoreLock } from './runtime-core-lock.mjs';
 import { createRuntimeManifest } from './runtime-manifest.mjs';
 import { prepareFeishuRuntime } from './feishu-runtime.mjs';
 import { prepareMemoryRuntime } from './memory-runtime.mjs';
+import { prepareOfficialKnowledgeBase } from './official-knowledge-base.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..', '..');
@@ -482,7 +483,7 @@ const readCoreVersion = (resolvedSourceDir) => {
   return match[1];
 };
 
-const writeRuntimeManifest = (runtimePython, resolvedSourceDir, feishuEmployee, memory) => {
+const writeRuntimeManifest = (runtimePython, resolvedSourceDir, feishuEmployee, memory, officialKnowledgeBase) => {
   const coreVersion = readCoreVersion(resolvedSourceDir);
   const manifest = createRuntimeManifest({
     python: runtimePython.relative,
@@ -495,6 +496,7 @@ const writeRuntimeManifest = (runtimePython, resolvedSourceDir, feishuEmployee, 
   });
   if (feishuEmployee) manifest.feishuEmployee = feishuEmployee;
   manifest.memory = memory;
+  manifest.officialKnowledgeBase = officialKnowledgeBase;
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 };
 
@@ -734,6 +736,7 @@ const main = async () => {
 
   prepareOutputDirs();
   copyAppSources(resolvedSourceDir);
+  const officialKnowledgeBase = await prepareOfficialKnowledgeBase({ sourceDir: resolvedSourceDir, backendDir: outputDir });
   const runtimePython = prepareRuntimeExecutable(runtimeSourceReal);
   installRuntimeDependencies(runtimePython);
   validateDiscordPackage(runtimePython);
@@ -746,7 +749,7 @@ const main = async () => {
   pruneLinuxTkinterRuntime(runtimeDir);
   patchLinuxRuntimeRpaths(runtimeDir);
   writeLauncherScript();
-  writeRuntimeManifest(runtimePython, resolvedSourceDir, feishuEmployee, memory);
+  writeRuntimeManifest(runtimePython, resolvedSourceDir, feishuEmployee, memory, officialKnowledgeBase);
 
   console.log(`Prepared CPython backend runtime in ${outputDir}`);
   console.log(`Runtime source: ${runtimeSourceReal}`);

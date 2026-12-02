@@ -66,6 +66,13 @@ const createFixtureLayout = async () => {
   await writeFile(launcherPath, '# launcher', 'utf8');
   await writeFile(mainPath, '# main', 'utf8');
   await writeFile(pythonPath, '#!/bin/sh\n', 'utf8');
+  const officialDocuments = path.join(appDir, 'astrbot/core/knowledge_base/official_documents');
+  await mkdir(officialDocuments, { recursive: true });
+  await writeFile(path.join(officialDocuments, 'guide.md'), 'abc');
+  scenario.manifest.officialKnowledgeBase = {
+    name: '官方知识库', path: 'app/astrbot/core/knowledge_base/official_documents',
+    files: [{ path: 'guide.md', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }],
+  };
   await writeFile(path.join(webuiDir, 'index.html'), scenario.indexBody);
   for (const [entryPath, body] of scenario.entryBodies) {
     await writeFile(path.join(webuiDir, entryPath), body);
@@ -86,6 +93,20 @@ test('smoke validation rejects an employee worker without private runtime hashes
     await mkdir(worker, { recursive: true });
     await writeFile(path.join(worker, 'main.mjs'), 'export {};');
     await assert.rejects(main({ backendDir: fixture.backendDir, webuiDir: fixture.webuiDir }), /Missing Feishu runtime attestation/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('smoke validation rejects changed official documents before reserving a port or spawning', async () => {
+  const fixture = await createFixtureLayout();
+  try {
+    await writeFile(path.join(fixture.backendDir, 'app/astrbot/core/knowledge_base/official_documents/guide.md'), 'changed');
+    await assert.rejects(main({ backendDir: fixture.backendDir, webuiDir: fixture.webuiDir }, {
+      fs,
+      reserveLoopbackPort: () => assert.fail('Changed official documents must fail before reserving a port'),
+      spawn: () => assert.fail('Changed official documents must fail before spawning'),
+    }), /Official knowledge-base digest mismatch/);
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }

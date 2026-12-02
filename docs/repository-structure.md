@@ -171,6 +171,7 @@
 长期记忆打包的维护入口：
 
 - `scripts/backend/memory-runtime.mjs`：vendored OpenViking 源构建、隔离依赖、共享模型准备与资源摘要。
+- `scripts/backend/official-knowledge-base.mjs`：递归读取固定 Core 源文档目录，与包内文档比对并生成、验证 `officialKnowledgeBase` 清单；资源检查和 CI 冒烟共用此入口，Rust 启动边界在 `launch_plan.rs` 校验同一字段。
 - `third_party/memory/`：纳入源码的默认 BGE GGUF、双平台 llama-cpp-python CPU wheel、diskcache wheel 与许可证卡片，打包只读本地并校验固定摘要。
 - `scripts/backend/memory-requirements-*.txt`：两目标平台固定 Python 依赖版本；`memory-build-constraints.txt` 约束构建机隔离工具。
 - `scripts/backend/finalize-memory-runtime.mjs`：Mac 嵌套签名后的摘要定稿。
