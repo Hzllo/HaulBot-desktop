@@ -737,6 +737,7 @@ const main = async () => {
   const runtimePython = prepareRuntimeExecutable(runtimeSourceReal);
   installRuntimeDependencies(runtimePython);
   validateDiscordPackage(runtimePython);
+  const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir, python: runtimePython.absolute });
   const memory = await prepareMemoryRuntime({ backendDir: outputDir, python: runtimePython.absolute });
   generateRuntimeCoreLock({
     runtimePython,
@@ -745,7 +746,6 @@ const main = async () => {
   pruneLinuxTkinterRuntime(runtimeDir);
   patchLinuxRuntimeRpaths(runtimeDir);
   writeLauncherScript();
-  const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir, python: runtimePython.absolute });
   writeRuntimeManifest(runtimePython, resolvedSourceDir, feishuEmployee, memory);
 
   console.log(`Prepared CPython backend runtime in ${outputDir}`);

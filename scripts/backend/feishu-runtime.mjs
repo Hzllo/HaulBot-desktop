@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { resolveBundledRuntimeArch } from './runtime-arch-utils.mjs';
 import { requiredRuntimeRelativePath } from './runtime-manifest.mjs';
@@ -128,6 +129,7 @@ export const validateFeishuRuntime = async (backendDir, runtime) => {
 export const prepareFeishuRuntime = async ({
   backendDir, platform = process.platform, arch = resolveBundledRuntimeArch(),
   python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
+  cacheDir = fileURLToPath(new URL('../../runtime/feishu-archives/', import.meta.url)),
   assets, download = downloadAsset, run = spawnSync,
 }) => {
   const pluginDir = path.join(backendDir, FEISHU_PLUGIN_PATH);
@@ -145,8 +147,17 @@ export const prepareFeishuRuntime = async ({
   try {
     const records = {};
     for (const [name, asset] of Object.entries(assets)) {
-      const bytes = await download(asset.url);
+      const cachePath = path.join(cacheDir, asset.sha256);
+      const cached = await readFile(cachePath).catch((error) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      });
+      const bytes = cached ?? await download(asset.url);
       if (sha256(bytes) !== asset.sha256) throw new Error(`Runtime archive checksum mismatch: ${asset.url}`);
+      if (!cached) {
+        await mkdir(cacheDir, { recursive: true });
+        await writeFile(cachePath, bytes);
+      }
       const archivePath = path.join(staging, `${name}.${asset.url.endsWith('.zip') ? 'zip' : 'tar.gz'}`);
       await writeFile(archivePath, bytes);
       const extractDir = path.join(staging, name);

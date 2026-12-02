@@ -39,7 +39,7 @@ test(`prepares an isolated ${platform} worker runtime from verified platform arc
       cli: { url: `https://example.com/cli.${suffix ? 'zip' : 'tar.gz'}`, sha256: digest(archives[1]), binary: `lark-cli${suffix}`, license: 'LICENSE', version: '1.0.100' },
     };
     const prepareOptions = {
-      backendDir, platform, arch, assets,
+      backendDir, platform, arch, assets, cacheDir: path.join(root, 'cache'),
       download: async (url) => archives[url === assets.node.url ? 0 : 1],
       run: (command) => ({ status: 0, stdout: command.endsWith(`node${suffix}`) ? 'v24.13.0\n' : 'lark-cli version 1.0.100\n' }),
     };
@@ -55,7 +55,7 @@ test(`prepares an isolated ${platform} worker runtime from verified platform arc
         options.download = async (url) => archives[url === options.assets.node.url ? 0 : 1];
         options.run = (command) => ({status: 0, stdout: command.endsWith('node.exe') ? 'v24.13.0' : 'lark-cli version 1.0.100'});
         console.log(JSON.stringify(await prepareFeishuRuntime(options)));
-      `, JSON.stringify({ backendDir, platform, arch, assets, python: python.stdout.trim() }), JSON.stringify(archives.map((bytes) => bytes.toString('base64')))], {
+      `, JSON.stringify({ backendDir, platform, arch, assets, cacheDir: prepareOptions.cacheDir, python: python.stdout.trim() }), JSON.stringify(archives.map((bytes) => bytes.toString('base64')))], {
         encoding: 'utf8', env: { ...process.env, PATH: '' },
       });
       assert.equal(prepared.status, 0, prepared.stderr);
@@ -71,6 +71,8 @@ test(`prepares an isolated ${platform} worker runtime from verified platform arc
     assert.equal(runtime.platform, platform === 'win32' ? 'win32-x64' : 'darwin-arm64');
     assert.ok(runtime.files.some((file) => file.path === `${pluginPath}/worker/main.mjs`));
     assert.ok(runtime.files.some((file) => file.path === `${pluginPath}/runtime/licenses/node-LICENSE`));
+    for (const [name, asset] of Object.entries(assets)) assert.equal(digest(await readFile(path.join(prepareOptions.cacheDir, asset.sha256))), asset.sha256, name);
+    await prepareFeishuRuntime({ ...prepareOptions, download: () => { throw new Error('cached build must not download'); } });
     await writeFile(path.join(backendDir, 'runtime-manifest.json'), JSON.stringify({ sourceCommit: 'b'.repeat(40), feishuEmployee: runtime }));
     await writeFile(path.join(pluginDir, `runtime/node${suffix}`), 'signed node fixture');
     await assert.rejects(validateFeishuRuntime(backendDir, runtime), /digest mismatch/);
@@ -80,7 +82,10 @@ test(`prepares an isolated ${platform} worker runtime from verified platform arc
     assert.equal(finalized.sourceCommit, 'b'.repeat(40));
     await writeFile(path.join(pluginDir, 'worker/main.mjs'), 'modified source');
     await assert.rejects(finalizeFeishuRuntimeManifest(backendDir), /worker files changed/);
-    await assert.rejects(prepareFeishuRuntime({ backendDir, platform, arch, assets, download: async () => Buffer.from('tampered archive'), run: () => { throw new Error('must not execute tampered content'); } }), /archive checksum mismatch/);
+    await writeFile(path.join(prepareOptions.cacheDir, assets.node.sha256), 'tampered cache');
+    await assert.rejects(prepareFeishuRuntime({ ...prepareOptions, download: () => { throw new Error('corrupt cache must not download'); }, run: () => { throw new Error('must not execute tampered content'); } }), /archive checksum mismatch/);
+    await rm(prepareOptions.cacheDir, { recursive: true });
+    await assert.rejects(prepareFeishuRuntime({ ...prepareOptions, download: async () => Buffer.from('tampered archive'), run: () => { throw new Error('must not execute tampered content'); } }), /archive checksum mismatch/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
