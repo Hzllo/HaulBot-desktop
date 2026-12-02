@@ -14,6 +14,12 @@
 
 核心与 WebUI 由独立的 Hzllo/AstrBot 维护，其 main 跟踪官方 AstrBot master，master 保存产品定制。跨仓变化逐仓提交和验证；桌面安装包始终使用一份固定核心源码生成内核与 WebUI。
 
+## 工程规范
+
+代码落位与依赖、Rust 实现、原生壳层 JavaScript 和资源脚本分别按
+[项目开发规范](../skills/project-development/SKILL.md) 中的条件入口加载。目录和运行流程以
+[架构](architecture.md) 与 [源码索引](repository-structure.md) 为准；本页维护分支、验证与构建操作。
+
 ## 开发与验证
 
 安装 Node 24.13.0、pnpm 10.28.2、Python 3.12、Rust 1.93.1 及 Tauri 平台依赖。版本以 package.json、Cargo.toml 和 CI 为准。
@@ -29,6 +35,11 @@
     make test
 
 开发编码 → 单元及相关回归测试 → 独立复审 → 修复 → 重新验证 → 安装验收。原生单元测试需要资源占位或实际准备好的资源，发行构建必须使用真实资源。新增脚本应至少覆盖一次真实行为校验，不能仅检查源码字符串。
+
+按改动选择检查：Rust 改动执行 `make lint` 和相关 Rust 测试；资源脚本执行受影响的 Node/Python
+行为测试，跨资源或 Bridge 契约变更再执行 `make test` 并核对核心仓消费方。`make test` 在缺少
+pnpm 时会跳过 Node 测试，这不代表脚本验证通过。仅 Markdown 改动检查相对链接、引用的真实路径
+和 `git diff --check`；新增或修改项目 skill 时再检查 frontmatter 与条件路由。
 
 ## 构建与源码选择
 

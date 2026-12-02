@@ -170,17 +170,8 @@
 
 ## 5. 新增代码落位规则
 
-1. 入口文件只做编排：
-   - `main.rs` 与 `prepare-resources.mjs` 不承载复杂纯逻辑。
-2. 纯逻辑优先模块化：
-   - 路径、配置、状态机、策略函数落到独立模块。
-3. 每个新模块至少满足：
-   - 清晰职责。
-   - 最小公开 API。
-   - 对应单测或行为测试。
-4. 变更同步文档：
-   - 新增 `ASTRBOT_*` 变量时更新 `environment-variables.md`。
-   - 目录职责变化时更新本文档与 `architecture.md`。
+新增模块、共享能力和依赖方向遵守 [架构开发规范](../skills/project-development/references/architecture.md)。
+本页只维护实际目录职责；运行流程维护在 `architecture.md`，环境变量维护在 `environment-variables.md`。
 
 ## 6. 测试入口约定
 
