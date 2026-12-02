@@ -37,13 +37,21 @@ test('pins platform inference wheels, default model and refuses unsupported targ
   assert.throws(() => memoryRuntimeAssets('darwin', 'amd64'), /Unsupported memory/);
 });
 
-test('unsupported macOS is rejected before downloading or executing a memory component', async () => {
+test('unsupported macOS is rejected before reading or executing a memory component', async () => {
   for (const version of ['13.7', 'unknown']) {
     await assert.rejects(prepareMemoryRuntime({
       backendDir: '/unused', python: '/unused/python', platform: 'darwin', arch: 'arm64',
       run: (command) => { assert.equal(command, 'sw_vers'); return { status: 0, stdout: version }; },
-      download: () => { throw new Error('download must not run'); },
     }), /requires macOS 14/);
+  }
+});
+
+test('source checkout contains the pinned model, both inference wheels and license cards', async () => {
+  const assets = new Map([...Object.values(memoryRuntimeAssets('darwin', 'arm64')), ...Object.values(memoryRuntimeAssets('win32', 'x64'))].map((asset) => [asset.filename, asset]));
+  for (const asset of assets.values()) {
+    const bytes = await readFile(new URL(`../../third_party/memory/${asset.filename}`, import.meta.url));
+    assert.equal(digest(bytes), asset.sha256, asset.filename);
+    if (asset.size) assert.equal(bytes.length, asset.size, asset.filename);
   }
 });
 
@@ -134,6 +142,9 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
       await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'UPSTREAM.json'), JSON.stringify({ revision: OPENVIKING_SOURCE_COMMIT, version: '0.5.7' }));
       const bytes = Buffer.from('fixture');
       const assets = Object.fromEntries(Object.entries(memoryRuntimeAssets(platform, arch)).map(([key, asset]) => [key, { ...asset, sha256: digest(bytes), size: bytes.length }]));
+      const assetsDir = path.join(root, 'assets');
+      await mkdir(assetsDir);
+      for (const asset of Object.values(assets)) await writeFile(path.join(assetsDir, asset.filename), bytes);
       const calls = [];
       const run = (command, args, options) => {
         calls.push({ command, args, options });
@@ -159,7 +170,7 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
         }
         return { status: 0, stdout: '' };
       };
-      const runtime = await prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, download: async () => bytes, run });
+      const runtime = await prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, assetsDir, run });
       assert.equal(runtime.source.build, 'native-from-vendored-source');
       assert.equal(await readFile(path.join(root, MEMORY_SOURCE_PATH, 'setup.py'), 'utf8'), 'source fixture');
       const build = calls.find((call) => call.args[2] === 'wheel');
@@ -170,7 +181,10 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
       assert.notEqual(build.command, 'fixture-python');
       assert.ok(calls.some((call) => call.args[2] === 'wheel' && call.args.at(-1).endsWith('sdk/python')));
       await validateMemoryRuntime(root, runtime);
-      await assert.rejects(prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, download: async () => Buffer.from('tampered'), run }), /checksum mismatch/);
+      await writeFile(path.join(assetsDir, assets.model.filename), 'tampered');
+      await assert.rejects(prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, assetsDir, run }), /checksum mismatch/);
+      await rm(path.join(assetsDir, assets.model.filename));
+      await assert.rejects(prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, assetsDir, run }), /local resource unavailable/);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

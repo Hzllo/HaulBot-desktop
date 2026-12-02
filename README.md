@@ -22,6 +22,8 @@ On x64 Windows with PowerShell 7, run pnpm run build:windows-x64.
 
 By default, builds fetch Hzllo/AstrBot master into vendor/AstrBot and freeze its commit before preparing Core and WebUI. Set ASTRBOT_SOURCE_GIT_REF for a tag or exact commit, or explicitly set ASTRBOT_SOURCE_DIR to use a clean local checkout. No adjacent local repository is required. Desktop/Core/WebUI use the same compatibility version; sync and commit version files before packaging a different Core version. See [development](docs/development.md#构建与源码选择).
 
+The default BGE GGUF model, both platform inference wheels and their license cards are checked into [third_party/memory](third_party/memory/). Packaging reads these files locally and verifies their pinned SHA-256; missing or changed files fail the build. Other build dependencies still use their existing package managers.
+
 Output under dist/: installer, SHA-256, the exact Core/Desktop source archives and a build record with versions, commits, dependencies and signing status. CI builds are manual and only upload artifacts; requirement changes to the packaging workflow itself run a syntax check. CI cannot publish releases or poll upstream tags.
 
 Native application and installer icons use the original white rounded square artwork. UI and startup marks use the supplied ICO, which is at most 64×64, and preserve its square canvas. Artwork is kept under branding/ and src-tauri/icons/.

@@ -35,12 +35,6 @@ export const memoryRuntimeAssets = (platform, arch) => {
   };
 };
 
-const downloadAsset = async (url) => {
-  const response = await fetch(url, { signal: AbortSignal.timeout(180_000) });
-  if (!response.ok) throw new Error(`Memory resource download failed: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
-};
-
 const runChecked = (run, command, args, options = {}) => {
   const result = run(command, args, { encoding: 'utf8', windowsHide: true, timeout: 180_000, env: createPythonInstallEnv(), ...options });
   if (result.error || result.status !== 0) throw new Error(`Memory runtime stage failed (${path.basename(command)} ${args.slice(0, 3).join(' ')}): ${result.error?.message || result.stderr || result.stdout || result.status}`);
@@ -115,7 +109,7 @@ export const finalizeMemoryRuntimeManifest = async (backendDir) => {
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 };
 
-export const prepareMemoryRuntime = async ({ backendDir, python, platform = process.platform, arch = resolveBundledRuntimeArch(), assets, download = downloadAsset, run = spawnSync }) => {
+export const prepareMemoryRuntime = async ({ backendDir, python, platform = process.platform, arch = resolveBundledRuntimeArch(), assets, assetsDir = path.resolve(scriptDir, '../../third_party/memory'), run = spawnSync }) => {
   const started = Date.now();
   const target = `${platform}-${arch === 'amd64' ? 'x64' : arch}`;
   assets ??= memoryRuntimeAssets(platform, arch);
@@ -142,13 +136,16 @@ export const prepareMemoryRuntime = async ({ backendDir, python, platform = proc
   await mkdir(path.join(memoryDir, 'licenses'), { recursive: true });
   await mkdir(path.join(backendDir, 'models'), { recursive: true });
   try {
-    const downloaded = {};
+    const localAssets = {};
     for (const [name, asset] of Object.entries(assets)) {
-      const bytes = await download(asset.url);
+      const assetPath = path.join(assetsDir, asset.filename);
+      const bytes = await readFile(assetPath).catch((error) => {
+        throw new Error(`Memory local resource unavailable: ${assetPath}`, { cause: error });
+      });
       if (sha256(bytes) !== asset.sha256 || (asset.size && bytes.length !== asset.size)) throw new Error(`Memory resource checksum mismatch: ${name}`);
       const destination = name === 'model' ? path.join(backendDir, EMBEDDING_MODEL_PATH) : ['modelCard', 'ggufCard', 'inferenceLicense'].includes(name) ? path.join(memoryDir, 'licenses', asset.filename) : path.join(staging, asset.filename);
       await writeFile(destination, bytes);
-      downloaded[name] = destination;
+      localAssets[name] = destination;
     }
     await copyFile(path.join(source, 'LICENSE'), path.join(memoryDir, 'licenses/openviking-LICENSE'));
     await copyFile(path.join(scriptDir, `memory-requirements-${target}.txt`), path.join(memoryDir, 'requirements.txt'));
@@ -191,7 +188,7 @@ export const prepareMemoryRuntime = async ({ backendDir, python, platform = proc
     const sdkWheel = path.join(wheels, sdkWheels[0]);
     const targetSite = path.join(memoryDir, 'site-packages');
     runChecked(run, python, ['-m', 'pip', 'install', '--no-compile', '--no-deps', '--only-binary=:all:', '--target', targetSite, '-r', path.join(memoryDir, 'requirements.txt'), wheelPath, sdkWheel], { cwd: staging, timeout: 900_000 });
-    runChecked(run, python, ['-m', 'pip', 'install', '--no-compile', '--no-deps', '--force-reinstall', downloaded.inference, downloaded.diskcache], { cwd: staging });
+    runChecked(run, python, ['-m', 'pip', 'install', '--no-compile', '--no-deps', '--force-reinstall', localAssets.inference, localAssets.diskcache], { cwd: staging });
     validateMemoryNative(backendDir, python, run);
     prunePythonBytecodeArtifacts(targetSite);
     const sourceRecord = { url: 'https://github.com/volcengine/OpenViking', upstreamCommit: OPENVIKING_SOURCE_COMMIT, path: MEMORY_SOURCE_PATH, treeSha256, wheelSha256, sdkVersion: '0.1.17+haulbot.1', sdkWheelSha256: sha256(await readFile(sdkWheel)), build: 'native-from-vendored-source', license: 'AGPL-3.0' };

@@ -1,1 +1,4 @@
 *.toml text eol=lf
+
+# Keep pinned third-party bytes and upstream model-card/license formatting intact.
+third_party/memory/* -text -whitespace

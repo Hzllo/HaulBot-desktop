@@ -122,6 +122,7 @@ Windows 安装清理也覆盖安装根内的 Node/CLI；worker 的 stdin EOF 和
 完整构建在资源准备后运行对应 Rust 校验单测与 rustfmt，再生成安装包。
 
 长期记忆资源由 `scripts/backend/memory-runtime.mjs` 从同一 Core 提交内的 `third_party/openviking` 本机构建。
+默认 GGUF、目标平台推理 wheel 和许可证卡片来自 Desktop 源码的 `third_party/memory/`，构建时校验固定摘要，不通过网络补齐。
 隔离的 Python 依赖位于 `backend/memory/site-packages`；共享 GGUF 位于 `backend/models`，llama-cpp-python 安装在 Core 随包 CPython 中。
 manifest 的 `memory` 记录来源、平台、模型和逐文件摘要；Node 资源检查与 Rust 启动检查均验证路径归属、native 必需组件和内容摘要，拒绝未登记文件。
 签名后定稿只允许 native 库字节变化，拒绝同期修改模型或 Python 源码；最终 manifest 仍与桌面可执行文件绑定。

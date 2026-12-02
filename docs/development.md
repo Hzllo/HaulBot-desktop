@@ -67,7 +67,8 @@ OpenViking 从固定 Core checkout 的 `third_party/openviking` 源码副本构�
 资源准备把源码复制到临时构建目录，创建仅构建时使用的临时 venv，安装固定 CMake/maturin/setuptools 工具后生成本机 Core 与 SDK wheel；完成即删除该环境，不随包复制。Rust 1.93.1 和 C/C++ 编译器由构建机提供，不下载另一份 OpenViking Python 实现或覆盖源码。
 Windows 构建机还需 MinGW g++/make 和 CPython stable-ABI 链接库；Mac 构建机及发行包最低 macOS 14。
 OpenViking 依赖按两平台锁文件写入 `backend/memory/site-packages`，与 Core 依赖隔离；共用随包 CPython，不复制不可搬移的 venv。
-默认 BGE GGUF 权重与 llama-cpp-python 官方 CPU wheel 在构建时校验固定哈希，最终用户无需下载权重或安装编译器。
+默认 BGE GGUF 权重、macOS/Windows 的 llama-cpp-python 官方 CPU wheel、diskcache wheel 和模型/推理许可证卡片均随源码保存在 `third_party/memory/`，直接纳入 Git 与 Desktop 源码 zip。打包仅从本地读取并校验固定哈希；文件缺失或内容不符立即失败，不联网下载或回退。更新这些资源时按 `scripts/backend/memory-runtime.mjs` 的固定来源预先获取并验证摘要，一并提交资源和版本/摘要变更。
+这组模型与推理资源的准备无需网络；其他 Core、Python、Node 和 Rust 构建依赖仍按现有包管理流程准备。最终用户无需下载权重或安装编译器。
 模型、隔离依赖、记忆入口源码及推理库均写入 manifest；Mac 嵌套签名后只允许 native 文件摘要变化，再编译绑定最终 manifest 的桌面壳。
 构建记录保存 vendored 源码树摘要、本机构建 wheel 摘要、模型 revision/摘要、依赖和许可证；构建输出不入 Git。
 记忆资源的源构建和离线模型装载是发行门禁，不以模拟构建测试代替真实目标机器验证。
