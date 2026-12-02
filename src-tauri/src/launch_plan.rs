@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use tauri::AppHandle;
 
 use crate::{
-    app_types::{RuntimeFeishuEmployee, RuntimeWebuiEntryDigest},
+    app_types::{RuntimeFeishuEmployee, RuntimeMemory, RuntimeWebuiEntryDigest},
     backend, packaged_webui,
     runtime_paths::{self, PackagedResourceLocation},
     LaunchPlan, RuntimeManifest, RuntimeWebuiAttestation,
@@ -19,6 +19,8 @@ const BACKEND_RESOURCE_ALIAS: &str = env!("ASTRBOT_BACKEND_RESOURCE_ALIAS");
 const WEBUI_RESOURCE_ALIAS: &str = env!("ASTRBOT_WEBUI_RESOURCE_ALIAS");
 const PACKAGED_RUNTIME_MANIFEST_SHA256: &str = env!("ASTRBOT_RUNTIME_MANIFEST_SHA256");
 const FEISHU_PLUGIN_PATH: &str = "app/astrbot/builtin_stars/haulbot_feishu_employee";
+const MEMORY_WORKER_PATH: &str = "app/astrbot/core/memory/worker.py";
+const EMBEDDING_MODEL_PATH: &str = "models/bge-small-zh-v1.5-f16.gguf";
 
 fn should_attempt_packaged_launch(debug_assertions_enabled: bool) -> bool {
     !debug_assertions_enabled
@@ -160,6 +162,135 @@ fn sha256_file(path: &Path) -> Result<String, String> {
 
 fn sha256_bytes(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
+}
+
+fn memory_tree_files(root: &Path, relative: &str) -> Result<HashSet<String>, String> {
+    let full = root.join(relative);
+    let metadata = fs::symlink_metadata(&full)
+        .map_err(|error| format!("Cannot inspect memory resource {relative}: {error}"))?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!("Memory runtime contains a symlink: {relative}"));
+    }
+    if metadata.is_file() {
+        return Ok(HashSet::from([relative.to_string()]));
+    }
+    let mut files = HashSet::new();
+    for entry in fs::read_dir(&full)
+        .map_err(|error| format!("Cannot list memory resources {relative}: {error}"))?
+    {
+        let entry = entry.map_err(|error| format!("Cannot read memory resource: {error}"))?;
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| "Invalid memory filename")?;
+        files.extend(memory_tree_files(root, &format!("{relative}/{name}"))?);
+    }
+    Ok(files)
+}
+
+fn validate_memory_runtime(
+    backend_dir: &Path,
+    runtime: Option<&RuntimeMemory>,
+) -> Result<(), String> {
+    let Some(runtime) = runtime else {
+        return if backend_dir.join(MEMORY_WORKER_PATH).exists()
+            || backend_dir.join("memory").exists()
+        {
+            Err("Missing memory runtime attestation".to_string())
+        } else {
+            Ok(())
+        };
+    };
+    let expected_platform = if cfg!(target_os = "windows") {
+        "win32-x64"
+    } else {
+        "darwin-arm64"
+    };
+    let site = if cfg!(target_os = "windows") {
+        "python/Lib/site-packages"
+    } else {
+        "python/lib/python3.12/site-packages"
+    };
+    let expected_roots = vec![format!("{site}/llama_cpp"), format!("{site}/diskcache")];
+    if runtime.platform != expected_platform
+        || runtime.openviking.version != "0.5.7"
+        || runtime.openviking.path != "memory/site-packages/openviking/__init__.py"
+        || runtime.openviking.license != "memory/licenses/openviking-LICENSE"
+        || runtime.source.upstream_commit != "585e854831b689f44afa8510bfc671617912838f"
+        || runtime.embedding.name != "bge-small-zh-v1.5-f16"
+        || runtime.embedding.path != EMBEDDING_MODEL_PATH
+        || runtime.embedding.dimension != 512
+        || runtime.inference.version != "0.3.19"
+        || runtime.inference.roots != expected_roots
+    {
+        return Err("Invalid memory runtime identity or target".to_string());
+    }
+    normalize_sha256(&runtime.source.tree_sha256, "OpenViking source tree digest")?;
+    normalize_sha256(&runtime.embedding.sha256, "Embedding model digest")?;
+    let mut roots = vec![
+        "memory".to_string(),
+        EMBEDDING_MODEL_PATH.to_string(),
+        MEMORY_WORKER_PATH.to_string(),
+    ];
+    roots.extend(expected_roots);
+    let mut paths = HashSet::new();
+    for file in &runtime.files {
+        if !roots
+            .iter()
+            .any(|root| file.path == *root || file.path.starts_with(&format!("{root}/")))
+            || file.path.contains('\\')
+            || !paths.insert(file.path.clone())
+        {
+            return Err(format!("Invalid memory runtime file path: {}", file.path));
+        }
+        let path = resolve_manifest_file(
+            backend_dir,
+            Path::new(&file.path),
+            "memory.files[].path",
+            "Memory runtime resource",
+        )?;
+        if sha256_file(&path)? != normalize_sha256(&file.sha256, "Memory runtime file digest")? {
+            return Err(format!("Memory runtime digest mismatch: {}", file.path));
+        }
+    }
+    for required in [
+        MEMORY_WORKER_PATH,
+        EMBEDDING_MODEL_PATH,
+        runtime.openviking.path.as_str(),
+        "memory/site-packages/openviking_sdk/__init__.py",
+        "memory/site-packages/openviking/server/mcp_endpoint.py",
+        "memory/site-packages/openviking/server/haulbot_memory.py",
+        "memory/site-packages/openviking/session/haulbot_delivery.py",
+        runtime.openviking.license.as_str(),
+        "memory/source.json",
+        "memory/licenses/bge-model-card.md",
+        "memory/licenses/bge-gguf-model-card.md",
+        "memory/licenses/llama-cpp-python-LICENSE",
+    ] {
+        if !paths.contains(required) {
+            return Err(format!("Missing attested memory resource: {required}"));
+        }
+    }
+    if !paths.iter().any(|name| {
+        name.starts_with("memory/site-packages/openviking/lib/ragfs_python")
+            && (name.ends_with(".so") || name.ends_with(".pyd"))
+    }) || !paths.iter().any(|name| {
+        name.starts_with("memory/site-packages/openviking/storage/vectordb/engine/")
+            && (name.ends_with(".so") || name.ends_with(".pyd"))
+    }) {
+        return Err("Missing OpenViking native core".to_string());
+    }
+    if sha256_file(&backend_dir.join(EMBEDDING_MODEL_PATH))? != runtime.embedding.sha256 {
+        return Err("Default embedding model checksum mismatch".to_string());
+    }
+    let mut actual = HashSet::new();
+    for root in roots {
+        actual.extend(memory_tree_files(backend_dir, &root)?);
+    }
+    if actual != paths {
+        return Err("Unattested memory runtime files".to_string());
+    }
+    Ok(())
 }
 
 fn validate_feishu_runtime(
@@ -350,6 +481,7 @@ fn validate_packaged_resource_candidate(
         )
     })?;
     validate_feishu_runtime(&candidate.backend_dir, manifest.feishu_employee.as_ref())?;
+    validate_memory_runtime(&candidate.backend_dir, manifest.memory.as_ref())?;
 
     let expected_desktop_version =
         normalize_resource_version(expected_desktop_version, "running Desktop version")?;
@@ -813,6 +945,74 @@ mod tests {
     fn debug_builds_skip_packaged_launch_while_release_builds_keep_it() {
         assert!(!should_attempt_packaged_launch(true));
         assert!(should_attempt_packaged_launch(false));
+    }
+
+    #[test]
+    fn memory_runtime_requires_complete_attestation_and_checks_native_and_model_bytes() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::create_dir_all(temp.path().join("app/astrbot/core/memory")).unwrap();
+        fs::write(temp.path().join(MEMORY_WORKER_PATH), b"fixture").unwrap();
+        assert!(validate_memory_runtime(temp.path(), None)
+            .unwrap_err()
+            .contains("Missing memory runtime attestation"));
+        let site = if cfg!(target_os = "windows") {
+            "python/Lib/site-packages"
+        } else {
+            "python/lib/python3.12/site-packages"
+        };
+        let inference_roots = vec![format!("{site}/llama_cpp"), format!("{site}/diskcache")];
+        let mut names = vec![
+            MEMORY_WORKER_PATH.to_string(),
+            EMBEDDING_MODEL_PATH.to_string(),
+            "memory/site-packages/openviking/__init__.py".to_string(),
+            "memory/site-packages/openviking_sdk/__init__.py".to_string(),
+            "memory/site-packages/openviking/server/mcp_endpoint.py".to_string(),
+            "memory/site-packages/openviking/server/haulbot_memory.py".to_string(),
+            "memory/site-packages/openviking/session/haulbot_delivery.py".to_string(),
+            "memory/site-packages/openviking/lib/ragfs_python.abi3.so".to_string(),
+            "memory/site-packages/openviking/storage/vectordb/engine/_native.abi3.so".to_string(),
+            "memory/source.json".to_string(),
+            "memory/licenses/openviking-LICENSE".to_string(),
+            "memory/licenses/bge-model-card.md".to_string(),
+            "memory/licenses/bge-gguf-model-card.md".to_string(),
+            "memory/licenses/llama-cpp-python-LICENSE".to_string(),
+        ];
+        names.extend(
+            inference_roots
+                .iter()
+                .map(|root| format!("{root}/__init__.py")),
+        );
+        let mut files = Vec::new();
+        for name in names {
+            let file = temp.path().join(&name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, b"fixture").unwrap();
+            files.push(serde_json::json!({ "path": name, "sha256": sha256_file(&file).unwrap() }));
+        }
+        let mut runtime: RuntimeMemory = serde_json::from_value(serde_json::json!({
+            "platform": if cfg!(target_os = "windows") { "win32-x64" } else { "darwin-arm64" },
+            "source": { "upstreamCommit": "585e854831b689f44afa8510bfc671617912838f", "treeSha256": "a".repeat(64) },
+            "openviking": { "version": "0.5.7", "path": "memory/site-packages/openviking/__init__.py", "license": "memory/licenses/openviking-LICENSE" },
+            "embedding": { "name": "bge-small-zh-v1.5-f16", "path": EMBEDDING_MODEL_PATH, "dimension": 512, "sha256": sha256_file(&temp.path().join(EMBEDDING_MODEL_PATH)).unwrap() },
+            "inference": { "version": "0.3.19", "roots": inference_roots },
+            "files": files,
+        })).unwrap();
+        validate_memory_runtime(temp.path(), Some(&runtime)).unwrap();
+        let extra = temp.path().join("memory/site-packages/sitecustomize.py");
+        fs::write(&extra, b"injected").unwrap();
+        assert!(validate_memory_runtime(temp.path(), Some(&runtime))
+            .unwrap_err()
+            .contains("Unattested"));
+        fs::remove_file(extra).unwrap();
+        fs::write(temp.path().join(EMBEDDING_MODEL_PATH), b"changed").unwrap();
+        assert!(validate_memory_runtime(temp.path(), Some(&runtime))
+            .unwrap_err()
+            .contains("digest mismatch"));
+        fs::write(temp.path().join(EMBEDDING_MODEL_PATH), b"fixture").unwrap();
+        runtime.files[0].path = "memory/../outside".to_string();
+        assert!(validate_memory_runtime(temp.path(), Some(&runtime))
+            .unwrap_err()
+            .contains("canonical relative path"));
     }
 
     #[test]

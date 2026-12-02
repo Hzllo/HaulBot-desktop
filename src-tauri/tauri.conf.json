@@ -36,6 +36,7 @@
     "createUpdaterArtifacts": false,
     "targets": "all",
     "macOS": {
+      "minimumSystemVersion": "14.0",
       "entitlements": "entitlements.plist"
     },
     "windows": {

@@ -42,6 +42,7 @@ test('HaulBot bundles its own identity and requires manual distribution', async 
   assert.equal(config.productName, 'HaulBot');
   assert.equal(config.identifier, 'com.haulgo.haulbot');
   assert.equal(config.bundle.createUpdaterArtifacts, false);
+  assert.equal(config.bundle.macOS.minimumSystemVersion, '14.0');
   assert.equal(config.plugins.updater, undefined);
   assert.deepEqual(config.plugins['deep-link'].desktop.schemes, ['haulbot']);
   assert.equal(mac.app.windows[0].title, 'HaulBot');

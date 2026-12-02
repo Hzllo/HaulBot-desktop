@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { FEISHU_PLUGIN_PATH, validateFeishuRuntime } from '../backend/feishu-runtime.mjs';
+import { MEMORY_WORKER_PATH, validateMemoryRuntime } from '../backend/memory-runtime.mjs';
 
 const defaultBackendDir = path.resolve('resources', 'backend');
 const defaultWebuiDir = path.resolve('resources', 'webui');
@@ -555,6 +556,9 @@ const main = async (options, runtime = createMainRuntime()) => {
   }
   if (manifest.feishuEmployee || runtime.fs.existsSync(path.join(backendDir, FEISHU_PLUGIN_PATH, 'worker/main.mjs'))) {
     await validateFeishuRuntime(backendDir, manifest.feishuEmployee);
+  }
+  if (manifest.memory || runtime.fs.existsSync(path.join(backendDir, MEMORY_WORKER_PATH))) {
+    await validateMemoryRuntime(backendDir, manifest.memory);
   }
   const expectedIdentity = parseRuntimeIdentityManifest(manifest, manifestPath);
   const pythonPath = path.join(backendDir, manifest.python);

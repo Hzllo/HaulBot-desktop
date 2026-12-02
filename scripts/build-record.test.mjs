@@ -18,6 +18,7 @@ for (const [platform, extension, signing] of [
       await cp('scripts/build-record.py', path.join(root, 'scripts/build-record.py'));
       await writeFile(path.join(root, 'resources/backend/runtime-manifest.json'), JSON.stringify({
         python: 'python', sourceCommit: 'a'.repeat(40), coreVersion: '4.30.0-beta.2',
+        memory: { platform: 'darwin-arm64', minimumMacOS: '14.0', source: { upstreamCommit: '1'.repeat(40), treeSha256: '2'.repeat(64), build: 'native-from-vendored-source' }, openviking: { version: '0.5.7' }, embedding: { name: 'bge-small-zh-v1.5-f16', dimension: 512 }, inference: { version: '0.3.19' } },
         feishuEmployee: {
           platform: platform === 'Darwin' ? 'darwin-arm64' : 'win32-x64',
           source: { url: 'https://example.com/worker', commit: 'c'.repeat(40) },
@@ -51,6 +52,9 @@ runpy.run_path(sys.argv[0], run_name='__main__')
       assert.equal(result.status, 0, result.stderr);
       const record = JSON.parse(await readFile(path.join(root, 'dist/build-record.json'), 'utf8'));
       assert.equal(record.build, 2);
+      assert.equal(record.memoryRuntime.source.build, 'native-from-vendored-source');
+      assert.equal(record.memoryRuntime.embedding.dimension, 512);
+      assert.equal(record.memoryRuntime.openviking.version, '0.5.7');
       assert.equal(record.sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
       assert.equal(record.coreCommit, 'a'.repeat(40));
       assert.equal(record.desktopCommit, 'b'.repeat(40));

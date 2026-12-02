@@ -52,6 +52,15 @@ if employee := manifest.get("feishuEmployee"):
         for name in ("node", "cli")
     }
     record["workerSource"] = employee["source"]
+if memory := manifest.get("memory"):
+    record["memoryRuntime"] = {
+        "platform": memory["platform"],
+        "minimumMacOS": memory["minimumMacOS"],
+        "source": memory["source"],
+        "openviking": memory["openviking"],
+        "embedding": memory["embedding"],
+        "inference": memory["inference"],
+    }
 for name, command in {
     "node": ["node", "--version"],
     "pnpm": ["pnpm", "--version"],

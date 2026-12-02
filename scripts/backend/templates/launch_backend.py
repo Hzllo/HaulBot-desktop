@@ -278,6 +278,16 @@ def configure_runtime_core_lock_path() -> None:
         os.environ.setdefault(RUNTIME_CORE_LOCK_ENV, str(lock_path))
 
 
+def configure_memory_resource_paths() -> None:
+    # The packaged launch plan has already verified these immutable resources.
+    sys.dont_write_bytecode = True
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+    os.environ["HAULBOT_MEMORY_RUNTIME_DIR"] = str(BACKEND_DIR / "memory")
+    os.environ["HAULBOT_EMBEDDING_MODEL_PATH"] = str(
+        BACKEND_DIR / "models" / "bge-small-zh-v1.5-f16.gguf"
+    )
+
+
 def main() -> None:
     configure_stdio_utf8()
     configure_windows_dll_search_path()
@@ -285,6 +295,7 @@ def main() -> None:
     configure_windows_safe_default_ssl_context()
     start_startup_heartbeat()
     configure_runtime_core_lock_path()
+    configure_memory_resource_paths()
 
     sys.path.insert(0, str(APP_DIR))
 

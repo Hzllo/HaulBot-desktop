@@ -168,6 +168,13 @@
 - `archive/refactor/`
   - 历史重构计划、设计稿与阶段性归档。
 
+长期记忆打包的维护入口：
+
+- `scripts/backend/memory-runtime.mjs`：vendored OpenViking 源构建、隔离依赖、共享模型准备与资源摘要。
+- `scripts/backend/memory-requirements-*.txt`：两目标平台固定 Python 依赖版本；`memory-build-constraints.txt` 约束构建机隔离工具。
+- `scripts/backend/finalize-memory-runtime.mjs`：Mac 嵌套签名后的摘要定稿。
+- `scripts/backend/tools/validate_memory_runtime.py`：包内 native 核心与离线 GGUF 装载验证。
+
 ## 5. 新增代码落位规则
 
 新增模块、共享能力和依赖方向遵守 [架构开发规范](../skills/project-development/references/architecture.md)。

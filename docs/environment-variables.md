@@ -1,6 +1,6 @@
 # HaulBot Desktop 环境变量清单
 
-更新时间：2026-12-01
+更新时间：2026-12-02
 
 
 ## 1. 桌面运行时直接读取（`src-tauri`）
@@ -63,6 +63,9 @@
 | `ASTRBOT_DESKTOP_SESSION_SECRET` | 桌面原生层与托管后端之间的内部会话密钥 | 每次桌面进程启动时随机生成 256 位值，仅通过子进程环境和本机回环请求传递，不落盘且不应由用户设置 |
 | `ASTRBOT_INSTALLATION_SOURCE` | 标记 AstrBot 匿名指标中的安装来源 | 打包态启动后端时写入 `desktop` |
 | `ASTRBOT_BACKEND_STARTUP_HEARTBEAT_PATH` | 桌面端写给后端启动器的 heartbeat 文件路径 | 打包态默认写到 `ASTRBOT_ROOT/data/backend-startup-heartbeat.json` |
+| `HAULBOT_MEMORY_RUNTIME_DIR` | Core 托管的隔离 OpenViking 依赖目录 | 包内启动器固定为实际 backend 资源根下的 `memory`，覆盖继承值 |
+| `HAULBOT_EMBEDDING_MODEL_PATH` | Core 唯一共享本地 embedding 的 GGUF 路径 | 包内启动器固定为实际 backend 资源根下的 `models/bge-small-zh-v1.5-f16.gguf`，覆盖继承值 |
+| `PYTHONDONTWRITEBYTECODE` | 禁止运行时向已校验资源写入 pyc | 包内启动器写入 `1` 并设置 `sys.dont_write_bytecode`；隔离 worker 自己也禁写 |
 
 ### Windows 内置后端的 SSL 密钥日志隔离
 

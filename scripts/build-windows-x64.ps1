@@ -62,6 +62,7 @@ if (Test-Path (Join-Path $employeePlugin 'worker/main.mjs')) {
 }
 Invoke-Checked cargo @('fmt', '--manifest-path', 'src-tauri/Cargo.toml', '--all', '--', '--check')
 Invoke-Checked cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml', '--locked', 'launch_plan::tests::employee')
+Invoke-Checked cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml', '--locked', 'launch_plan::tests::memory')
 $tauriConfig = Join-Path $root 'dist/tauri-build.json'
 [IO.File]::WriteAllText($tauriConfig, '{"build":{"beforeBuildCommand":""}}')
 Invoke-Checked pnpm @('exec', 'tauri', 'build', '--target', 'x86_64-pc-windows-msvc', '--bundles', 'nsis', '--config', $tauriConfig, '--', '--locked')

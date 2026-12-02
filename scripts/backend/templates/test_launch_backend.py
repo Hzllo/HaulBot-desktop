@@ -15,6 +15,20 @@ SPEC.loader.exec_module(launch_backend)
 
 
 class StartupHeartbeatTests(unittest.TestCase):
+    def test_packaged_memory_paths_are_relative_to_the_moved_bundle(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="haulbot moved 中文 ") as root:
+            with mock.patch.object(launch_backend, "BACKEND_DIR", Path(root)):
+                with mock.patch.dict("os.environ", {"HAULBOT_MEMORY_RUNTIME_DIR": "/outside"}):
+                    launch_backend.configure_memory_resource_paths()
+                    self.assertEqual(
+                        launch_backend.os.environ["HAULBOT_MEMORY_RUNTIME_DIR"],
+                        str(Path(root) / "memory"),
+                    )
+                    self.assertEqual(
+                        launch_backend.os.environ["HAULBOT_EMBEDDING_MODEL_PATH"],
+                        str(Path(root) / "models" / "bge-small-zh-v1.5-f16.gguf"),
+                    )
+
     def setUp(self) -> None:
         launch_backend._ORIGINAL_CREATE_DEFAULT_CONTEXT = None
 

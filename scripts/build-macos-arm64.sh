@@ -7,6 +7,11 @@ if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
   echo 'Build this installer on an Apple Silicon Mac.' >&2
   exit 1
 fi
+macos_major="$(sw_vers -productVersion | cut -d. -f1)"
+if [ "$macos_major" -lt 14 ]; then
+  echo 'HaulBot memory builds require macOS 14 or newer.' >&2
+  exit 1
+fi
 desktop_commit="$(git rev-parse HEAD)"
 if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   echo 'Commit the Desktop source before packaging.' >&2
@@ -39,12 +44,14 @@ node scripts/ci/backend-smoke-test.mjs --label haulbot-macos-arm64
 export APPLE_SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:--}"
 bash scripts/ci/codesign-macos-nested.sh resources/backend src-tauri/entitlements.plist
 node scripts/backend/finalize-feishu-runtime.mjs
+node scripts/backend/finalize-memory-runtime.mjs
 employee_plugin=resources/backend/app/astrbot/builtin_stars/haulbot_feishu_employee
 if [ -f "$employee_plugin/worker/main.mjs" ]; then
   "$employee_plugin/runtime/node" --test "$employee_plugin/worker/main.test.mjs"
 fi
 cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo test --manifest-path src-tauri/Cargo.toml --locked launch_plan::tests::employee
+cargo test --manifest-path src-tauri/Cargo.toml --locked launch_plan::tests::memory
 pnpm exec tauri build --target aarch64-apple-darwin --bundles app --config '{"build":{"beforeBuildCommand":""}}' -- --locked
 if [ "$(git rev-parse HEAD)" != "$desktop_commit" ] ||
    [ -n "$(git status --porcelain --untracked-files=normal)" ]; then

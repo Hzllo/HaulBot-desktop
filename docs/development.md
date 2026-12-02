@@ -45,7 +45,7 @@ pnpm 时会跳过 Node 测试，这不代表脚本验证通过。仅 Markdown �
 
 默认从 https://github.com/Hzllo/AstrBot.git 的 master 获取源码，缓存到本仓 vendor/AstrBot。构建入口运行 scripts/resolve-build-source.mjs，在资源准备前固定提交并写入 dist/build-source.json；同一安装包的内核与 WebUI 使用该提交。源码 URL、下载目录和产品分支是三个不同概念。
 
-macOS Apple Silicon 上：
+macOS 14+ Apple Silicon 上：
 
     pnpm run build:macos-arm64
 
@@ -62,6 +62,15 @@ macOS 脚本产出 DMG，Windows 脚本产出 NSIS exe。dist 中同时保存 SH
 飞书数字员工随包使用固定 Node.js 24.13.0 与官方 Lark CLI 1.0.100，构建时验证各平台官方归档校验和。
 依赖只写入复制后的资源目录，worker 当前只使用 Node 内置模块，不运行 npm 安装，也不修改 Core checkout。
 Mac 嵌套签名后刷新二进制摘要，再运行 Rust 资源校验单测与编译；构建记录区分宿主工具链与随包 Node/CLI，并保留来源、许可证、目标架构和最终文件摘要。
+
+OpenViking 从固定 Core checkout 的 `third_party/openviking` 源码副本构建，保留其 AGPL 许可证和上游来源记录。
+资源准备把源码复制到临时构建目录，创建仅构建时使用的临时 venv，安装固定 CMake/maturin/setuptools 工具后生成本机 Core 与 SDK wheel；完成即删除该环境，不随包复制。Rust 1.93.1 和 C/C++ 编译器由构建机提供，不下载另一份 OpenViking Python 实现或覆盖源码。
+Windows 构建机还需 MinGW g++/make 和 CPython stable-ABI 链接库；Mac 构建机及发行包最低 macOS 14。
+OpenViking 依赖按两平台锁文件写入 `backend/memory/site-packages`，与 Core 依赖隔离；共用随包 CPython，不复制不可搬移的 venv。
+默认 BGE GGUF 权重与 llama-cpp-python 官方 CPU wheel 在构建时校验固定哈希，最终用户无需下载权重或安装编译器。
+模型、隔离依赖、记忆入口源码及推理库均写入 manifest；Mac 嵌套签名后只允许 native 文件摘要变化，再编译绑定最终 manifest 的桌面壳。
+构建记录保存 vendored 源码树摘要、本机构建 wheel 摘要、模型 revision/摘要、依赖和许可证；构建输出不入 Git。
+记忆资源的源构建和离线模型装载是发行门禁，不以模拟构建测试代替真实目标机器验证。
 
 TOML 清单在所有平台统一以 LF 检出，保证 Tauri 序列化的输入格式一致。
 

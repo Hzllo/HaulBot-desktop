@@ -2,7 +2,7 @@
 
 HaulBot is the HAULGO LOGISTICS desktop distribution of [AstrBot](https://github.com/AstrBotDevs/AstrBot), built from our [Core fork](https://github.com/Hzllo/AstrBot) and upstream [AstrBot Desktop](https://github.com/AstrBotDevs/AstrBot-desktop).
 
-HaulBot targets Windows x64 (NSIS exe) and macOS Apple Silicon (DMG). Each installer bundles Core, WebUI, CPython, and the Feishu employee plugin's private Node.js 24.13.0 and official Lark CLI 1.0.100. The plugin requires no separate runtime installation. Configure your model provider after installation. Other MCP tools may require their own programs.
+HaulBot targets Windows x64 (NSIS exe) and macOS 14+ Apple Silicon (DMG). Each installer bundles Core, WebUI, CPython, the OpenViking memory core built from the included source, a shared local BGE embedding model, and the Feishu employee plugin's private Node.js 24.13.0 and official Lark CLI 1.0.100. The plugin requires no separate runtime installation. Configure your model provider after installation. Other MCP tools may require their own programs.
 
 The Windows trial is unsigned; the Mac trial is ad-hoc signed and not Apple notarized. Formal external distribution requires platform signing and macOS notarization. Only systems actually tested are validated by the build record.
 
@@ -14,7 +14,7 @@ Updates are manual: obtain a complete HaulBot installer from your installation s
 
 ## Build installers
 
-Use an Apple Silicon Mac, Command Line Tools, Python 3.12, Node 24.13.0, pnpm 10.28.2 and Rust 1.93.1 with rustfmt/clippy. Install dependencies with pnpm install --frozen-lockfile. Run make lint and make test. Then run:
+Use an Apple Silicon Mac, Command Line Tools, Python 3.12, Node 24.13.0, pnpm 10.28.2 and Rust 1.93.1 with rustfmt/clippy and a native C/C++ compiler. OpenViking native components compile on the build machine with isolated, pinned CMake/maturin build tools; Windows also needs MinGW g++/make and Python stable-ABI libraries. Install dependencies with pnpm install --frozen-lockfile. Run make lint and make test. Then run:
 
     pnpm run build:macos-arm64
 

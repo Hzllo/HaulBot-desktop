@@ -12,6 +12,7 @@ test('packaging refuses Desktop files rewritten by resource preparation', async 
     await mkdir(path.join(root, 'bin'));
     await cp('scripts/build-macos-arm64.sh', path.join(root, 'scripts/build-macos-arm64.sh'));
     const commands = {
+      sw_vers: '#!/bin/sh\necho 14.0\n',
       uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
       git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; -C*) exit 0 ;; *status*) if [ -f changed ]; then echo " M src-tauri/Cargo.toml"; fi ;; esac\n',
       node: '#!/bin/sh\ncase "$*" in *resolve-build-source*) exit 0 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *) echo 4.30.0-beta.2 ;; esac\n',
@@ -43,9 +44,10 @@ test('macOS finalizes signed runtime hashes and checks them before compiling the
     await cp('scripts/build-macos-arm64.sh', path.join(root, 'scripts/build-macos-arm64.sh'));
     await writeFile(path.join(root, 'scripts/ci/codesign-macos-nested.sh'), '#!/bin/sh\ntouch signed\n');
     const commands = {
+      sw_vers: '#!/bin/sh\necho 14.0\n',
       uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
       git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; esac\n',
-      node: '#!/bin/sh\ncase "$*" in *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch finalized ;; *) echo 4.30.0-beta.2 ;; esac\n',
+      node: '#!/bin/sh\ncase "$*" in *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch feishu-finalized ;; *finalize-memory*) test -f signed -a -f feishu-finalized || exit 8; touch finalized ;; *) echo 4.30.0-beta.2 ;; esac\n',
       cargo: '#!/bin/sh\ntest -f finalized || exit 9\necho "$*" >> cargo-commands\n',
       pnpm: '#!/bin/sh\nif [ "$1" = exec ]; then test -f finalized || exit 10; mkdir -p src-tauri/target/aarch64-apple-darwin/release/bundle/macos/HaulBot.app; fi\n',
       codesign: '#!/bin/sh\nexit 0\n',
@@ -64,6 +66,7 @@ test('macOS finalizes signed runtime hashes and checks them before compiling the
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::employee/);
+    assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::memory/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { requiredRuntimeRelativePath } from '../backend/runtime-manifest.mjs';
 import { FEISHU_PLUGIN_PATH, validateFeishuRuntime } from '../backend/feishu-runtime.mjs';
+import { MEMORY_WORKER_PATH, validateMemoryRuntime } from '../backend/memory-runtime.mjs';
 
 const VERSION_PREFIX_PATTERN = /^v/i;
 const LOCAL_ENTRY_PATTERN = /\.(?:css|js)$/i;
@@ -308,6 +309,9 @@ export const validateBackendRuntimeIdentity = async ({
 
   if (manifest.feishuEmployee || existsSync(path.join(backendDir, FEISHU_PLUGIN_PATH, 'worker/main.mjs'))) {
     await validateFeishuRuntime(backendDir, manifest.feishuEmployee);
+  }
+  if (manifest.memory || existsSync(path.join(backendDir, MEMORY_WORKER_PATH))) {
+    await validateMemoryRuntime(backendDir, manifest.memory);
   }
 
   const manifestCoreVersion = normalizeResourceVersion(manifest.coreVersion);
