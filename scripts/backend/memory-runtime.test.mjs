@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -111,6 +111,7 @@ test('memory native source and default model identity cannot be swapped', async 
     await assert.rejects(validateMemoryRuntime(root, { ...runtime, platform: 'linux-x64' }), /source identity/);
     await assert.rejects(validateMemoryRuntime(root, { ...runtime, source: { ...runtime.source, upstreamCommit: '0'.repeat(40) } }), /source identity/);
     await assert.rejects(validateMemoryRuntime(root, { ...runtime, embedding: { ...runtime.embedding, dimension: 768 } }), /embedding identity/);
+    await assert.rejects(validateMemoryRuntime(root, { ...runtime, embedding: { ...runtime.embedding, sha256: '0'.repeat(64) } }), /model checksum/);
     await assert.rejects(validateMemoryRuntime(root, { ...runtime, files: runtime.files.filter((file) => !file.path.includes('ragfs_python')) }), /Missing OpenViking native core/);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -140,27 +141,39 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
         await writeFile(path.join(root, relative), 'source fixture');
       }
       await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'UPSTREAM.json'), JSON.stringify({ revision: OPENVIKING_SOURCE_COMMIT, version: '0.5.7' }));
+      await mkdir(path.join(root, MEMORY_SOURCE_PATH, 'openviking'), { recursive: true });
+      await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'openviking/__init__.py'), 'current Python source');
       const bytes = Buffer.from('fixture');
       const assets = Object.fromEntries(Object.entries(memoryRuntimeAssets(platform, arch)).map(([key, asset]) => [key, { ...asset, sha256: digest(bytes), size: bytes.length }]));
       const assetsDir = path.join(root, 'assets');
       await mkdir(assetsDir);
       for (const asset of Object.values(assets)) await writeFile(path.join(assetsDir, asset.filename), bytes);
       const calls = [];
+      const cacheDir = path.join(root, 'native-cache');
+      let pythonSource;
+      let nativeFailure = false;
       const run = (command, args, options) => {
         calls.push({ command, args, options });
-        if (command === 'cargo' || command === 'g++') return { status: 0, stdout: 'build tool 1.0' };
+        if (['cargo', 'rustc', 'gcc', 'g++', 'xcrun', 'cmake', 'maturin'].includes(command)) return { status: 0, stdout: 'build tool 1.0' };
         if (command === 'sw_vers') return { status: 0, stdout: '14.0' };
-        if (args[0] === '-I') return { status: 0, stdout: JSON.stringify({ version: [3, 12], arch: runtimeArch, site: path.join(root, site) }) };
+        if (args[0] === '-I') return nativeFailure && args.includes('-S')
+          ? { status: 1, stderr: 'fixture native load failure' }
+          : { status: 0, stdout: JSON.stringify({ version: [3, 12], arch: runtimeArch, site: path.join(root, site) }) };
         if (args[2] === 'wheel') {
           const dir = args[args.indexOf('--wheel-dir') + 1];
-          fs.writeFileSync(path.join(dir, args.at(-1).endsWith('sdk/python') ? 'openviking_sdk-0.1.17+haulbot.1-py3-none-any.whl' : 'openviking-0.5.7-cp310-abi3-fixture.whl'), 'source wheel');
+          const sdk = args.at(-1).endsWith('sdk/python');
+          if (!sdk) pythonSource = fs.readFileSync(path.join(args.at(-1), 'openviking/__init__.py'), 'utf8');
+          fs.writeFileSync(path.join(dir, sdk ? 'openviking_sdk-0.1.17+haulbot.1-py3-none-any.whl' : 'openviking-0.5.7-cp310-abi3-fixture.whl'), sdk ? 'source SDK wheel' : pythonSource);
           return { status: 0, stdout: '' };
         }
         if (args.includes('--target')) {
           const target = args[args.indexOf('--target') + 1];
-          for (const name of ['openviking/__init__.py', 'openviking_sdk/__init__.py', 'openviking/server/mcp_endpoint.py', 'openviking/server/haulbot_memory.py', 'openviking/session/haulbot_delivery.py', 'openviking/lib/ragfs_python.abi3.so', 'openviking/storage/vectordb/engine/engine.abi3.so']) {
+          const native = platform === 'win32'
+            ? ['openviking/lib/ragfs_python.pyd', ...['_x86_caps', '_x86_sse3', '_x86_avx2', '_x86_avx512'].map((name) => `openviking/storage/vectordb/engine/${name}.pyd`)]
+            : ['openviking/lib/ragfs_python.abi3.so', 'openviking/storage/vectordb/engine/_native.abi3.so'];
+          for (const name of ['openviking/__init__.py', 'openviking_sdk/__init__.py', 'openviking/server/mcp_endpoint.py', 'openviking/server/haulbot_memory.py', 'openviking/session/haulbot_delivery.py', ...native]) {
             fs.mkdirSync(path.dirname(path.join(target, name)), { recursive: true });
-            fs.writeFileSync(path.join(target, name), bytes);
+            fs.writeFileSync(path.join(target, name), name === 'openviking/__init__.py' ? pythonSource : bytes);
           }
         } else {
           for (const name of ['llama_cpp/__init__.py', 'diskcache/__init__.py']) {
@@ -170,7 +183,8 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
         }
         return { status: 0, stdout: '' };
       };
-      const runtime = await prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, assetsDir, run });
+      const prepare = () => prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, assetsDir, cacheDir, run });
+      const runtime = await prepare();
       assert.equal(runtime.source.build, 'native-from-vendored-source');
       assert.equal(await readFile(path.join(root, MEMORY_SOURCE_PATH, 'setup.py'), 'utf8'), 'source fixture');
       const build = calls.find((call) => call.args[2] === 'wheel');
@@ -181,10 +195,31 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
       assert.notEqual(build.command, 'fixture-python');
       assert.ok(calls.some((call) => call.args[2] === 'wheel' && call.args.at(-1).endsWith('sdk/python')));
       await validateMemoryRuntime(root, runtime);
+      assert.equal(build.options.env.OV_PREBUILT_NATIVE_DIR, undefined);
+      await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'openviking/__init__.py'), 'updated Python source');
+      const updated = await prepare();
+      assert.equal(updated.source.nativeCacheKey, runtime.source.nativeCacheKey);
+      assert.notEqual(updated.source.treeSha256, runtime.source.treeSha256);
+      assert.notEqual(updated.source.wheelSha256, runtime.source.wheelSha256);
+      assert.equal(await readFile(path.join(root, 'memory/site-packages/openviking/__init__.py'), 'utf8'), 'updated Python source');
+      const builds = calls.filter((call) => call.args[2] === 'wheel' && !call.args.at(-1).endsWith('sdk/python'));
+      assert.ok(builds[1].options.env.OV_PREBUILT_NATIVE_DIR.startsWith(cacheDir));
+      assert.equal(calls.filter((call) => call.args.includes('embedding')).length, 2);
+      await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'Cargo.lock'), 'updated native dependency');
+      const nativeChanged = await prepare();
+      assert.notEqual(nativeChanged.source.nativeCacheKey, updated.source.nativeCacheKey);
+      assert.equal(calls.filter((call) => call.args[2] === 'wheel' && !call.args.at(-1).endsWith('sdk/python'))[2].options.env.OV_PREBUILT_NATIVE_DIR, undefined);
+      nativeFailure = true;
+      await assert.rejects(prepare(), /native load failure/);
+      const entries = await readdir(cacheDir);
+      await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'Cargo.lock'), 'native input that fails validation');
+      await assert.rejects(prepare(), /native load failure/);
+      assert.deepEqual(await readdir(cacheDir), entries);
+      nativeFailure = false;
       await writeFile(path.join(assetsDir, assets.model.filename), 'tampered');
-      await assert.rejects(prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, assetsDir, run }), /checksum mismatch/);
+      await assert.rejects(prepare(), /checksum mismatch/);
       await rm(path.join(assetsDir, assets.model.filename));
-      await assert.rejects(prepareMemoryRuntime({ backendDir: root, python: 'fixture-python', platform, arch, assets, assetsDir, run }), /local resource unavailable/);
+      await assert.rejects(prepare(), /local resource unavailable/);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

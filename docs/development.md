@@ -75,6 +75,30 @@ OpenViking 依赖按两平台锁文件写入 `backend/memory/site-packages`，�
 构建记录保存 vendored 源码树摘要、本机构建 wheel 摘要、模型 revision/摘要、依赖和许可证；构建输出不入 Git。
 记忆资源的源构建和离线模型装载是发行门禁，不以模拟构建测试代替真实目标机器验证。
 
+### 增量构建与阶段验收
+
+macOS 发行入口先检查 Python、Node、pnpm、Rust 和 C/C++ 工具，再解析固定源码。每个阶段输出
+开始时间、结果与耗时，记录在 `dist/build-timings.jsonl` 和 `dist/build-timings.json`；构建记录
+携带已完成阶段，失败阶段仍保留非零退出码。worker 测试与串行 Rust 资源检查并行，全部通过后
+才编译桌面壳。
+
+资源复用分层保存于忽略的 `runtime/`：`backend-dependencies/` 缓存解释器与已安装依赖，
+`memory-native/` 只缓存 OpenViking 原生二进制，`webui-build.json` 记录最后一次 WebUI 输入与产物。
+缓存键分别覆盖实际依赖、源码、构建策略、平台、ABI 和工具链；业务 Python 从当前固定 Core
+提交重新组包，不从旧 wheel 恢复旧 Python 源码。缓存命中仍检查完整文件集合及内容摘要，损坏
+立即失败。缓存使用独立副本，后续签名不会修改缓存原件。
+
+`runtime/build-checkpoints/resources.json` 保存同一源码和工具输入下成功准备的资源摘要；签名
+和摘要定稿后重新记录。下游失败时使用同一发行命令重跑，只有输入及完整资源树均相符才复用。
+冒烟、签名、签名后摘要、Rust 门禁、最终应用签名和 DMG 校验每次继续执行。资源被改动会失败，
+需要重建时删除该 checkpoint；重置某层缓存则删除对应目录或 WebUI 记录，不改应用数据。
+依赖约束采用范围时，缓存保留首次成功解析的版本，更新约束或删除该依赖缓存才重新解析。
+
+包内 Python 验收由 `scripts/ci/verify-packaged-core.py` 执行：指定 backend、相同提交的干净
+Core 测试源码、完整 SHA、测试依赖目录及本次受影响的测试文件。它使用包内解释器和模块，补齐
+子进程 PATH，在临时数据根运行，并验证模块来源、输出 JSON 结果；不安装依赖或读取真实账号。
+独立产物复核可与这组只读测试并行，完成后统一卸载本次验证挂载。不要把源码态测试替代包内测试。
+
 官方知识库文档由所选 Core 提交中的 `astrbot/core/knowledge_base/official_documents/` 维护；新增、修改或删除文档应在 Core 仓库提交，再固定该提交构建。目录递归收录全部文件，保留嵌套路径，不维护固定文件数或扩展名白名单。
 `scripts/backend/official-knowledge-base.mjs` 从 Core 源目录生成逐文件 SHA-256 清单，并与复制后的 `backend/app/astrbot/core/knowledge_base/official_documents/` 对照，漏复制、内容变化、额外文件或符号链接均失败。
 最终 manifest 必须包含 `officialKnowledgeBase`：名称为“官方知识库”，`path` 为包内目录，`files[].path` 相对该文档目录。资源检查、CI 冒烟和 Rust 打包启动校验沿用同一契约；构建记录保存完整清单。无需增加环境变量，Core 源码运行直接读取模块相邻文档目录。

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import fsPromises, { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -206,6 +207,35 @@ test('attestPreparedResourceBundle binds the runtime manifest to WebUI content',
       /WebUI bundle attestation does not match/,
     );
   } finally {
+    await rm(fixture.projectRoot, { recursive: true, force: true });
+  }
+});
+
+test('attestation hashes immutable resources once and a later validation reads them afresh', async () => {
+  const fixture = await createBundleFixture();
+  const originalReadFile = fsPromises.readFile;
+  const reads = new Map();
+  const options = { projectRoot: fixture.projectRoot, desktopVersion: '4.27.4', coreVersion: '4.27.4' };
+  try {
+    fsPromises.readFile = (filename, ...args) => {
+      reads.set(filename, (reads.get(filename) ?? 0) + 1);
+      return originalReadFile(filename, ...args);
+    };
+    syncBuiltinESMExports();
+    const identity = await attestPreparedResourceBundle(options);
+    assert.equal(identity.backend.webui.version, '4.27.4');
+    const guide = path.join(fixture.backendDir, 'app/astrbot/core/knowledge_base/official_documents/guide.md');
+    assert.equal([...reads].filter(([filename]) => String(filename).endsWith(path.join('official_documents', 'guide.md'))).reduce((count, [, value]) => count + value, 0), 1);
+    assert.equal(reads.get(path.join(fixture.webuiDir, 'index.html')), 1);
+    assert.equal(reads.get(path.join(fixture.assetsDir, 'index-a1.js')), 1);
+    fsPromises.readFile = originalReadFile;
+    syncBuiltinESMExports();
+    await writeFile(guide, 'modified after attestation');
+    await assert.rejects(validatePreparedResourceBundle({ ...options, requireWebuiAttestation: true }), /knowledge-base digest mismatch/);
+    await assert.rejects(attestPreparedResourceBundle(options), /knowledge-base digest mismatch/);
+  } finally {
+    fsPromises.readFile = originalReadFile;
+    syncBuiltinESMExports();
     await rm(fixture.projectRoot, { recursive: true, force: true });
   }
 });

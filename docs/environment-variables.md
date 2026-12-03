@@ -1,6 +1,6 @@
 # HaulBot Desktop 环境变量清单
 
-更新时间：2026-12-02
+更新时间：2026-12-03
 
 
 ## 1. 桌面运行时直接读取（`src-tauri`）
@@ -52,6 +52,9 @@
 | `ASTRBOT_DESKTOP_CPYTHON_HOME` | 外部 CPython 根目录 | 作为 bundled runtime 回退 |
 | `ASTRBOT_DESKTOP_TARGET_ARCH` | 显式指定资源准备阶段要打包的桌面目标架构 | 默认空；未设置时回退到当前 Node 进程架构，CI 建议显式传 `amd64` 或 `arm64` |
 | `ASTRBOT_DESKTOP_WINDOWS_ARM_BACKEND_ARCH` | Windows ARM64 构建时覆盖 bundled backend Python 架构 | 默认空；在 Windows ARM64 上默认为 `amd64`，可显式设为 `amd64`/`x64` 或 `arm64`/`aarch64` |
+
+OpenViking 构建子进程的 `OV_PREBUILT_NATIVE_DIR` 由资源脚本内部设置，仅指向已验证输入键与文件
+摘要的原生缓存副本。它不属于桌面运行配置，也不要求用户设置；无匹配缓存时按源码编译。
 
 ## 3. 桌面进程写入给后端子进程
 

@@ -10,9 +10,9 @@ import { ensureBundledRuntime } from './backend-runtime.mjs';
 import {
   attestPreparedResourceBundle,
   validateBackendRuntimeIdentity,
-  validateWebuiResources,
   writeWebuiVersionMarker,
 } from './resource-identity.mjs';
+import { recordWebuiBuild, reuseWebuiBuild, webuiBuildCacheKey } from './webui-build-cache.mjs';
 
 const runChecked = (cmd, args, cwd, envExtra = {}, spawnExtra = {}) => {
   const result = spawnSync(cmd, args, {
@@ -27,6 +27,7 @@ const runChecked = (cmd, args, cwd, envExtra = {}, spawnExtra = {}) => {
   if (result.status !== 0) {
     throw new Error(`Command failed: ${cmd} ${args.join(' ')}`);
   }
+  return result;
 };
 
 const runPnpmChecked = (args, cwd, envExtra = {}) => {
@@ -66,8 +67,6 @@ export const prepareWebui = async ({
   isDesktopBridgeExpectationStrict,
 }) => {
   const dashboardDir = path.join(sourceDir, 'dashboard');
-  ensurePackageInstall(dashboardDir, 'AstrBot dashboard');
-  await patchMonacoCssNestingWarnings({ dashboardDir, projectRoot });
   await verifyDesktopBridgeArtifacts({
     dashboardDir,
     projectRoot,
@@ -75,22 +74,41 @@ export const prepareWebui = async ({
     isSourceRepoRefVersionTag,
     isDesktopBridgeExpectationStrict,
   });
-  runPnpmChecked(['--dir', dashboardDir, 'build'], sourceDir, {
+  const buildEnvironment = {
     VITE_ASTRBOT_RELEASE_BASE_URL: resolveDesktopReleaseBaseUrl(),
-  });
-
+  };
+  const pnpmVersion = runChecked('pnpm', ['--version'], dashboardDir, {}, {
+    encoding: 'utf8', stdio: 'pipe', shell: process.platform === 'win32',
+  }).stdout.trim();
+  const cacheKeyOptions = {
+    sourceDir, coreVersion, environment: { ...process.env, ...buildEnvironment },
+    toolVersions: { node: process.versions.node, pnpm: pnpmVersion, platform: process.platform, arch: process.arch },
+  };
+  const key = await webuiBuildCacheKey(cacheKeyOptions);
+  const targetWebuiDir = path.join(projectRoot, 'resources', 'webui');
+  const cacheOptions = {
+    cachePath: path.join(projectRoot, 'runtime', 'webui-build.json'), key, webuiDir: targetWebuiDir, coreVersion,
+  };
+  if (await reuseWebuiBuild(cacheOptions)) {
+    console.log('[prepare-resources] Reusing verified WebUI build.');
+    return;
+  }
+  await rm(cacheOptions.cachePath, { force: true });
+  ensurePackageInstall(dashboardDir, 'AstrBot dashboard');
+  await patchMonacoCssNestingWarnings({ dashboardDir, projectRoot });
+  cacheOptions.key = await webuiBuildCacheKey(cacheKeyOptions);
+  runPnpmChecked(['--dir', dashboardDir, 'build'], sourceDir, buildEnvironment);
+  if (await webuiBuildCacheKey(cacheKeyOptions) !== cacheOptions.key) {
+    throw new Error('WebUI build inputs changed during compilation.');
+  }
   const sourceWebuiDir = path.join(sourceDir, 'dashboard', 'dist');
   if (!existsSync(path.join(sourceWebuiDir, 'index.html'))) {
     throw new Error(`WebUI build output missing: ${sourceWebuiDir}`);
   }
 
-  const targetWebuiDir = path.join(projectRoot, 'resources', 'webui');
   await syncResourceDir(sourceWebuiDir, targetWebuiDir);
   await writeWebuiVersionMarker({ webuiDir: targetWebuiDir, coreVersion });
-  await validateWebuiResources({
-    webuiDir: targetWebuiDir,
-    expectedCoreVersion: coreVersion,
-  });
+  await recordWebuiBuild(cacheOptions);
 };
 
 export const prepareBackend = async ({

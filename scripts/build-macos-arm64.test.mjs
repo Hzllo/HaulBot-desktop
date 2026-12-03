@@ -5,6 +5,8 @@ import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/prom
 import path from 'node:path';
 import os from 'node:os';
 
+const withStageRunner = (source) => source.replace('#!/bin/sh\n', '#!/bin/sh\nif [ "$1" = scripts/build-stage.mjs ]; then shift; stage="$1"; shift; case "$stage" in begin|checkpoint-resources|summarize) exit 0 ;; esac; exec "$@"; fi\n');
+
 test('packaging refuses Desktop files rewritten by resource preparation', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-source-gate-'));
   try {
@@ -21,7 +23,7 @@ test('packaging refuses Desktop files rewritten by resource preparation', async 
     };
     for (const [name, source] of Object.entries(commands)) {
       const file = path.join(root, 'bin', name);
-      await writeFile(file, source);
+      await writeFile(file, name === 'node' ? withStageRunner(source) : source);
       await chmod(file, 0o755);
     }
     const result = spawnSync('bash', [path.join(root, 'scripts/build-macos-arm64.sh')], {
@@ -35,7 +37,7 @@ test('packaging refuses Desktop files rewritten by resource preparation', async 
   }
 });
 
-test('macOS finalizes signed runtime hashes and checks them before compiling the shell', async () => {
+test('macOS pins arm64 before preflight and finalizes signed hashes before compiling the shell', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-signing-order-'));
   try {
     await mkdir(path.join(root, 'scripts/ci'), { recursive: true });
@@ -47,7 +49,7 @@ test('macOS finalizes signed runtime hashes and checks them before compiling the
       sw_vers: '#!/bin/sh\necho 14.0\n',
       uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
       git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; esac\n',
-      node: '#!/bin/sh\ncase "$*" in *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch feishu-finalized ;; *finalize-memory*) test -f signed -a -f feishu-finalized || exit 8; touch finalized ;; *) echo 4.30.0-beta.2 ;; esac\n',
+      node: '#!/bin/sh\ncase "$*" in *build-preflight*) test "$ASTRBOT_DESKTOP_TARGET_ARCH" = arm64 || exit 12 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch feishu-finalized ;; *finalize-memory*) test -f signed -a -f feishu-finalized || exit 8; touch finalized ;; *) echo 4.30.0-beta.2 ;; esac\n',
       cargo: '#!/bin/sh\ntest -f finalized || exit 9\necho "$*" >> cargo-commands\n',
       pnpm: '#!/bin/sh\nif [ "$1" = exec ]; then test -f finalized || exit 10; mkdir -p src-tauri/target/aarch64-apple-darwin/release/bundle/macos/HaulBot.app; fi\n',
       codesign: '#!/bin/sh\nexit 0\n',
@@ -57,11 +59,11 @@ test('macOS finalizes signed runtime hashes and checks them before compiling the
     };
     for (const [name, source] of Object.entries(commands)) {
       const file = path.join(root, 'bin', name);
-      await writeFile(file, source);
+      await writeFile(file, name === 'node' ? withStageRunner(source) : source);
       await chmod(file, 0o755);
     }
     const result = spawnSync('bash', [path.join(root, 'scripts/build-macos-arm64.sh')], {
-      env: { ...process.env, PYTHON: path.join(root, 'bin/python'), PATH: path.join(root, 'bin') + ':' + process.env.PATH },
+      env: { ...process.env, ASTRBOT_DESKTOP_TARGET_ARCH: 'x64', PYTHON: path.join(root, 'bin/python'), PATH: path.join(root, 'bin') + ':' + process.env.PATH },
       encoding: 'utf8',
     });
     assert.equal(result.status, 0, result.stderr);

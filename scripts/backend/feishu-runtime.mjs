@@ -63,25 +63,29 @@ export const resolveFeishuRuntimeFile = async (backendDir, relativePath) => {
   return file;
 };
 
-const collectFiles = async (backendDir, directory) => {
+const collectFilePaths = async (backendDir, directory) => {
+  if ((await lstat(path.join(backendDir, directory))).isSymbolicLink()) throw new Error(`Feishu runtime contains a symlink: ${directory}`);
   const files = [];
   for (const entry of await readdir(path.join(backendDir, directory), { withFileTypes: true })) {
     const relative = `${directory}/${entry.name}`;
     if (entry.isSymbolicLink()) throw new Error(`Feishu runtime contains a symlink: ${relative}`);
-    if (entry.isDirectory()) files.push(...await collectFiles(backendDir, relative));
-    else {
-      const file = await resolveFeishuRuntimeFile(backendDir, relative);
-      files.push({ path: relative, sha256: sha256(await readFile(file)) });
-    }
+    if (entry.isDirectory()) files.push(...await collectFilePaths(backendDir, relative));
+    else if (entry.isFile()) files.push(relative);
+    else throw new Error(`Feishu runtime contains a non-file: ${relative}`);
   }
   return files;
 };
 
-export const attestFeishuRuntime = async (backendDir, runtime) => ({
-  ...runtime,
-  files: (await Promise.all(['worker', 'runtime'].map((directory) =>
-    collectFiles(backendDir, `${FEISHU_PLUGIN_PATH}/${directory}`)))).flat().sort((a, b) => a.path.localeCompare(b.path)),
-});
+const runtimeFilePaths = async (backendDir) => (await Promise.all(['worker', 'runtime'].map((directory) =>
+  collectFilePaths(backendDir, `${FEISHU_PLUGIN_PATH}/${directory}`)))).flat().sort((a, b) => a.localeCompare(b));
+
+export const attestFeishuRuntime = async (backendDir, runtime) => {
+  const files = [];
+  for (const relative of await runtimeFilePaths(backendDir)) {
+    files.push({ path: relative, sha256: sha256(await readFile(await resolveFeishuRuntimeFile(backendDir, relative))) });
+  }
+  return { ...runtime, files };
+};
 
 export const finalizeFeishuRuntimeManifest = async (backendDir) => {
   const manifestPath = path.join(backendDir, 'runtime-manifest.json');
@@ -122,8 +126,8 @@ export const validateFeishuRuntime = async (backendDir, runtime) => {
   for (const required of [`${FEISHU_PLUGIN_PATH}/worker/main.mjs`, `${FEISHU_PLUGIN_PATH}/worker/source.json`, runtime.node.path, runtime.cli.path, runtime.node.license, runtime.cli.license]) {
     if (!paths.has(required)) throw new Error(`Missing attested Feishu runtime file: ${required}`);
   }
-  const actual = await attestFeishuRuntime(backendDir, runtime);
-  if (actual.files.length !== runtime.files.length || actual.files.some((file) => !paths.has(file.path))) throw new Error('Unattested Feishu runtime files');
+  const actualPaths = await runtimeFilePaths(backendDir);
+  if (actualPaths.length !== paths.size || actualPaths.some((file) => !paths.has(file))) throw new Error('Unattested Feishu runtime files');
 };
 
 export const prepareFeishuRuntime = async ({

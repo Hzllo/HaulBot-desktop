@@ -62,6 +62,9 @@ if memory := manifest.get("memory"):
         "embedding": memory["embedding"],
         "inference": memory["inference"],
     }
+timings = artifact.parent / "build-timings.jsonl"
+if timings.is_file():
+    record["stages"] = [json.loads(line) for line in timings.read_text(encoding="utf-8").splitlines() if line]
 for name, command in {
     "node": ["node", "--version"],
     "pnpm": ["pnpm", "--version"],

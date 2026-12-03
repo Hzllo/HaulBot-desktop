@@ -1,15 +1,76 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import fsPromises, { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { feishuRuntimeAssets, finalizeFeishuRuntimeManifest, prepareFeishuRuntime, resolveFeishuRuntimeFile, validateFeishuRuntime } from './feishu-runtime.mjs';
+import { attestFeishuRuntime, feishuRuntimeAssets, finalizeFeishuRuntimeManifest, prepareFeishuRuntime, resolveFeishuRuntimeFile, validateFeishuRuntime } from './feishu-runtime.mjs';
 
 const pluginPath = 'app/astrbot/builtin_stars/haulbot_feishu_employee';
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+const attestedFixture = async () => {
+  const backendDir = await mkdtemp(path.join(os.tmpdir(), 'haulbot-feishu-validation-'));
+  const files = ['worker/main.mjs', 'worker/source.json', 'runtime/node', 'runtime/lark-cli', 'runtime/licenses/node-LICENSE', 'runtime/licenses/cli-LICENSE'];
+  for (const relative of files) {
+    const filename = path.join(backendDir, pluginPath, relative);
+    await mkdir(path.dirname(filename), { recursive: true });
+    await writeFile(filename, relative);
+  }
+  const runtime = await attestFeishuRuntime(backendDir, {
+    platform: 'darwin-arm64',
+    node: { version: '24.13.0', path: `${pluginPath}/runtime/node`, license: `${pluginPath}/runtime/licenses/node-LICENSE` },
+    cli: { version: '1.0.100', path: `${pluginPath}/runtime/lark-cli`, license: `${pluginPath}/runtime/licenses/cli-LICENSE` },
+  });
+  return { backendDir, runtime };
+};
+
+test('runtime validation hashes each attested file once while checking the complete file inventory', async () => {
+  const { backendDir, runtime } = await attestedFixture();
+  const originalReadFile = fsPromises.readFile;
+  const reads = new Map();
+  try {
+    const filenames = await Promise.all(runtime.files.map((file) => realpath(path.join(backendDir, file.path))));
+    fsPromises.readFile = (filename, ...args) => {
+      reads.set(filename, (reads.get(filename) ?? 0) + 1);
+      return originalReadFile(filename, ...args);
+    };
+    syncBuiltinESMExports();
+    await validateFeishuRuntime(backendDir, runtime);
+    for (const filename of filenames) assert.equal(reads.get(filename), 1, filename);
+  } finally {
+    fsPromises.readFile = originalReadFile;
+    syncBuiltinESMExports();
+    await rm(backendDir, { recursive: true, force: true });
+  }
+});
+
+for (const mutation of ['changed', 'missing', 'extra', 'symlink', 'directory-symlink']) {
+  test(`runtime validation rejects ${mutation} files`, { skip: process.platform === 'win32' && mutation.includes('symlink') }, async () => {
+    const { backendDir, runtime } = await attestedFixture();
+    try {
+      const worker = path.join(backendDir, pluginPath, 'worker');
+      const main = path.join(worker, 'main.mjs');
+      if (mutation === 'changed') await writeFile(main, 'changed');
+      if (mutation === 'missing') await rm(main);
+      if (mutation === 'extra') await writeFile(path.join(worker, 'extra.mjs'), 'extra');
+      if (mutation === 'symlink') {
+        await rename(main, path.join(backendDir, 'original-main.mjs'));
+        await symlink(path.join(backendDir, 'original-main.mjs'), main);
+      }
+      if (mutation === 'directory-symlink') {
+        await rename(worker, path.join(backendDir, 'original-worker'));
+        await symlink(path.join(backendDir, 'original-worker'), worker);
+      }
+      await assert.rejects(validateFeishuRuntime(backendDir, runtime), /digest mismatch|ENOENT|Unattested|symlink/);
+    } finally {
+      await rm(backendDir, { recursive: true, force: true });
+    }
+  });
+}
 
 for (const [platform, arch, suffix] of [['darwin', 'arm64', ''], ['win32', 'amd64', '.exe']]) {
 test(`prepares an isolated ${platform} worker runtime from verified platform archives`, async () => {

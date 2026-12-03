@@ -1,9 +1,38 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import * as backendRuntime from './backend-runtime.mjs';
 
 const resolvePbsTarget = (options) => backendRuntime.resolvePbsTarget(options);
+
+test('CPython caches honor release changes with an unchanged target and Python version', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'haulbot-python-release-'));
+  const names = ['ASTRBOT_DESKTOP_CPYTHON_HOME', 'ASTRBOT_DESKTOP_BACKEND_RUNTIME'];
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  try {
+    for (const name of names) delete process.env[name];
+    const target = resolvePbsTarget();
+    const paths = ['20260211', '20261201'].map((release) => {
+      const directory = path.join(root, 'runtime', `${target}-3.12.12-${release}`, 'astrbot-cpython-runtime');
+      const python = process.platform === 'win32' ? path.join(directory, 'python.exe') : path.join(directory, 'bin/python3');
+      fs.mkdirSync(path.dirname(python), { recursive: true });
+      fs.writeFileSync(python, release);
+      return directory;
+    });
+    const first = backendRuntime.ensureBundledRuntime({ projectRoot: root, pythonBuildStandaloneVersion: '3.12.12', pythonBuildStandaloneRelease: '20260211' });
+    delete process.env.ASTRBOT_DESKTOP_CPYTHON_HOME;
+    const second = backendRuntime.ensureBundledRuntime({ projectRoot: root, pythonBuildStandaloneVersion: '3.12.12', pythonBuildStandaloneRelease: '20261201' });
+    assert.equal(first, paths[0]);
+    assert.equal(second, paths[1]);
+    assert.notEqual(first, second);
+  } finally {
+    for (const name of names) { if (saved[name] === undefined) delete process.env[name]; else process.env[name] = saved[name]; }
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('resolvePbsTarget defaults Windows ARM64 backend runtime to x64', () => {
   assert.equal(

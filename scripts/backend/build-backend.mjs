@@ -24,6 +24,7 @@ import { createRuntimeManifest } from './runtime-manifest.mjs';
 import { prepareFeishuRuntime } from './feishu-runtime.mjs';
 import { prepareMemoryRuntime } from './memory-runtime.mjs';
 import { prepareOfficialKnowledgeBase } from './official-knowledge-base.mjs';
+import { digest, prepareDependencyRuntime } from './build-cache.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..', '..');
@@ -737,8 +738,24 @@ const main = async () => {
   prepareOutputDirs();
   copyAppSources(resolvedSourceDir);
   const officialKnowledgeBase = await prepareOfficialKnowledgeBase({ sourceDir: resolvedSourceDir, backendDir: outputDir });
-  const runtimePython = prepareRuntimeExecutable(runtimeSourceReal);
-  installRuntimeDependencies(runtimePython);
+  let runtimePython;
+  prepareDependencyRuntime({
+    baseRuntime: runtimeSourceReal,
+    target: runtimeDir,
+    requirements: path.join(appDir, 'requirements.txt'),
+    cacheDir: path.join(projectRoot, 'runtime', 'backend-dependencies'),
+    policy: digest(JSON.stringify({
+      installer: ['build-backend.mjs', 'runtime-layout-utils.mjs', 'runtime-arch-utils.mjs'].map((file) => fs.readFileSync(path.join(__dirname, file), 'utf8')),
+      cache: fs.readFileSync(path.join(__dirname, 'build-cache.mjs'), 'utf8'),
+      architecture: process.env.ASTRBOT_DESKTOP_TARGET_ARCH || process.arch,
+      installEnvironment: Object.entries(process.env).filter(([key]) => key.startsWith('PIP_') || key === 'ASTRBOT_DESKTOP_CRYPTOGRAPHY_FALLBACK_VERSIONS').sort(),
+    })),
+    install: () => {
+      runtimePython = prepareRuntimeExecutable(runtimeSourceReal);
+      installRuntimeDependencies(runtimePython);
+    },
+  });
+  runtimePython = resolveRuntimePython({ runtimeRoot: runtimeDir, outputDir });
   validateDiscordPackage(runtimePython);
   const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir, python: runtimePython.absolute });
   const memory = await prepareMemoryRuntime({ backendDir: outputDir, python: runtimePython.absolute });

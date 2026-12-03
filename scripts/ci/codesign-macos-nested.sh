@@ -20,15 +20,17 @@ if [ ! -d "${TARGET}" ]; then
   exit 1
 fi
 
-BINARY_FILE_DESCRIPTIONS=()
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCAN_FILE="$(mktemp "${TMPDIR:-/tmp}/haulbot-macho.XXXXXX")"
+trap 'rm -f "$SCAN_FILE"' EXIT
+node "${SCRIPT_DIR}/find-macho.mjs" "${TARGET}" > "${SCAN_FILE}"
+
+NESTED_EXECUTABLES=()
 NESTED_BINARIES=()
-while IFS= read -r -d '' file; do
-  file_description="$(file --brief "${file}")"
-  if [[ "${file_description}" == *"Mach-O"* ]]; then
-    NESTED_BINARIES+=("${file}")
-    BINARY_FILE_DESCRIPTIONS+=("${file_description}")
-  fi
-done < <(find "${TARGET}" -type f -print0 2>/dev/null)
+while IFS= read -r -d '' binary && IFS= read -r -d '' executable; do
+  NESTED_BINARIES+=("${binary}")
+  NESTED_EXECUTABLES+=("${executable}")
+done < "${SCAN_FILE}"
 
 if [ "${#NESTED_BINARIES[@]}" -eq 0 ]; then
   echo "No Mach-O binaries found in ${TARGET}; nothing to sign."
@@ -39,11 +41,10 @@ echo "Found ${#NESTED_BINARIES[@]} Mach-O binary(ies) to sign in ${TARGET}."
 
 for index in "${!NESTED_BINARIES[@]}"; do
   binary="${NESTED_BINARIES[${index}]}"
-  file_description="${BINARY_FILE_DESCRIPTIONS[${index}]}"
   echo "  Signing: ${binary}"
   # Only apply entitlements to executables, not dylibs
   CURRENT_ENTITLEMENTS=()
-  if [ ${#ENTITLEMENTS_ARGS[@]} -gt 0 ] && [[ "${file_description}" == *"executable"* ]]; then
+  if [ ${#ENTITLEMENTS_ARGS[@]} -gt 0 ] && [ "${NESTED_EXECUTABLES[${index}]}" = 1 ]; then
     CURRENT_ENTITLEMENTS=("${ENTITLEMENTS_ARGS[@]}")
   fi
   codesign "${SIGN_OPTS[@]}" \

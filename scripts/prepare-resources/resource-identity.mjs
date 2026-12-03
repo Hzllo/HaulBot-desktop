@@ -433,8 +433,10 @@ export const attestPreparedResourceBundle = async (options) => {
     webui: expectedWebuiAttestation(identity.webui),
   };
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  return validatePreparedResourceBundle({
-    ...options,
-    requireWebuiAttestation: true,
-  });
+  const writtenManifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  if (JSON.stringify(writtenManifest) !== JSON.stringify(manifest)) {
+    throw new Error('Backend runtime manifest changed while writing the WebUI bundle attestation.');
+  }
+  validateWebuiAttestation({ manifest: writtenManifest, webui: identity.webui, required: true });
+  return { ...identity, backend: writtenManifest };
 };

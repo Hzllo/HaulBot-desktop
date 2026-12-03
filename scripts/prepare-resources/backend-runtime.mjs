@@ -73,7 +73,7 @@ export const ensureBundledRuntime = ({
   const runtimeBase = path.join(
     projectRoot,
     'runtime',
-    `${pbsTarget}-${pythonBuildStandaloneVersion}`,
+    `${pbsTarget}-${pythonBuildStandaloneVersion}-${pythonBuildStandaloneRelease}`,
   );
   const runtimeRoot = path.join(runtimeBase, 'astrbot-cpython-runtime');
   const runtimePython = resolveRuntimePythonPath(runtimeRoot);

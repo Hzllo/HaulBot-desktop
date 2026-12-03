@@ -153,6 +153,11 @@
 
 正式 `prepare:resources` 会按 WebUI -> backend -> 最终 attestation 的顺序运行；`src-tauri/build.rs` 再把最终 manifest 摘要编入可执行文件。`version` 单独模式以及 Rust 的 debug/dev/custom external backend 路径不使用 packaged identity 门禁。
 
+`scripts/build-stage.mjs` 记录发行阶段耗时并验证资源 checkpoint；`build-preflight.mjs` 提前检查
+工具。`backend/build-cache.mjs` 管理依赖副本，`memory-native-cache.mjs` 管理原生缓存，
+`prepare-resources/webui-build-cache.mjs` 记录 WebUI 输入。`ci/find-macho.mjs` 单进程识别待签名文件，
+`ci/verify-packaged-core.py` 负责包内 Python 验收。流程及缓存重置规则统一见开发指南。
+
 ## 4. 文档组织（`docs/`）
 
 - `architecture.md`

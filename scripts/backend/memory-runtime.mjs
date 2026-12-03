@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveBundledRuntimeArch } from './runtime-arch-utils.mjs';
 import { requiredRuntimeRelativePath } from './runtime-manifest.mjs';
 import { createPythonInstallEnv, prunePythonBytecodeArtifacts } from './runtime-layout-utils.mjs';
+import { loadMemoryNativeCache, memoryNativeCacheKey, nativeEnvironmentIdentity, storeMemoryNativeCache } from './memory-native-cache.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 export const MEMORY_WORKER_PATH = 'app/astrbot/core/memory/worker.py';
@@ -16,6 +17,18 @@ export const EMBEDDING_MODEL_PATH = 'models/bge-small-zh-v1.5-f16.gguf';
 export const OPENVIKING_SOURCE_COMMIT = '585e854831b689f44afa8510bfc671617912838f';
 const modelRevision = '5bf683e6a1bd454bbb60ba051088c50731d63fcb';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const nativePythonProbe = `import hashlib,json,platform,sys,sysconfig
+from pathlib import Path
+digest=hashlib.sha256()
+for label,root in enumerate(dict.fromkeys(sysconfig.get_path(name) for name in ('include','platinclude'))):
+    for header in sorted(Path(root).rglob('*.h')):
+        digest.update(str(label).encode()+header.relative_to(root).as_posix().encode()+b'\\0'+header.read_bytes())
+if sys.platform == 'win32':
+    roots=dict.fromkeys(filter(None,(sys.base_prefix,sys.base_exec_prefix,sysconfig.get_config_var('installed_base'),sysconfig.get_config_var('base'))))
+    library=next((candidate for root in roots for candidate in (Path(root)/'libs/python3.lib',Path(root)/'python3.dll') if candidate.is_file()),None)
+    if library is None: raise RuntimeError('Missing Python stable-ABI library')
+    digest.update(library.read_bytes())
+print(json.dumps({'version':sys.version,'arch':platform.machine(),'soabi':sysconfig.get_config_var('SOABI'),'extension':sysconfig.get_config_var('EXT_SUFFIX'),'debug':sysconfig.get_config_var('Py_DEBUG'),'headersSha256':digest.hexdigest()}))`;
 
 export const memoryRuntimeAssets = (platform, arch) => {
   const target = `${platform}-${arch === 'amd64' ? 'x64' : arch}`;
@@ -56,14 +69,16 @@ export const resolveMemoryRuntimeFile = async (backendDir, relativePath) => {
   return file;
 };
 
-const collectFiles = async (backendDir, relativePath) => {
+const collectFiles = async (backendDir, relativePath, includeDigest = true) => {
   const item = await lstat(path.join(backendDir, relativePath));
   if (item.isSymbolicLink()) throw new Error(`Memory runtime contains a symlink: ${relativePath}`);
   if (item.isDirectory()) {
     const result = [];
-    for (const name of (await readdir(path.join(backendDir, relativePath))).sort()) result.push(...await collectFiles(backendDir, `${relativePath}/${name}`));
+    for (const name of (await readdir(path.join(backendDir, relativePath))).sort()) result.push(...await collectFiles(backendDir, `${relativePath}/${name}`, includeDigest));
     return result;
   }
+  if (!item.isFile()) throw new Error(`Memory runtime contains a non-file: ${relativePath}`);
+  if (!includeDigest) return [{ path: relativePath }];
   return [{ path: relativePath, sha256: sha256(await readFile(await resolveMemoryRuntimeFile(backendDir, relativePath))) }];
 };
 
@@ -90,9 +105,9 @@ export const validateMemoryRuntime = async (backendDir, runtime) => {
     if (!paths.has(required)) throw new Error(`Missing attested memory resource: ${required}`);
   }
   if (!runtime.files.some((file) => /memory\/site-packages\/openviking\/lib\/ragfs_python.*\.(so|pyd)$/.test(file.path)) || !runtime.files.some((file) => /memory\/site-packages\/openviking\/storage\/vectordb\/engine\/.*\.(so|pyd)$/.test(file.path))) throw new Error('Missing OpenViking native core');
-  if (sha256(await readFile(path.join(backendDir, EMBEDDING_MODEL_PATH))) !== runtime.embedding.sha256) throw new Error('Default embedding model checksum mismatch');
-  const actual = await attestMemoryRuntime(backendDir, runtime);
-  if (actual.files.length !== paths.size || actual.files.some((file) => !paths.has(file.path))) throw new Error('Unattested memory runtime files');
+  if (runtime.files.find((file) => file.path === EMBEDDING_MODEL_PATH)?.sha256 !== runtime.embedding.sha256) throw new Error('Default embedding model checksum mismatch');
+  const actual = (await Promise.all(allowedRoots.map((root) => collectFiles(backendDir, root, false)))).flat();
+  if (actual.length !== paths.size || actual.some((file) => !paths.has(file.path))) throw new Error('Unattested memory runtime files');
 };
 
 const isNative = (name) => /\.(so|dylib|pyd|dll)$/.test(name);
@@ -109,7 +124,7 @@ export const finalizeMemoryRuntimeManifest = async (backendDir) => {
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 };
 
-export const prepareMemoryRuntime = async ({ backendDir, python, platform = process.platform, arch = resolveBundledRuntimeArch(), assets, assetsDir = path.resolve(scriptDir, '../../third_party/memory'), run = spawnSync }) => {
+export const prepareMemoryRuntime = async ({ backendDir, python, platform = process.platform, arch = resolveBundledRuntimeArch(), assets, assetsDir = path.resolve(scriptDir, '../../third_party/memory'), cacheDir = path.resolve(scriptDir, '../../runtime/memory-native'), run = spawnSync }) => {
   const started = Date.now();
   const target = `${platform}-${arch === 'amd64' ? 'x64' : arch}`;
   assets ??= memoryRuntimeAssets(platform, arch);
@@ -119,8 +134,16 @@ export const prepareMemoryRuntime = async ({ backendDir, python, platform = proc
   }
   const probe = JSON.parse(runChecked(run, python, ['-I', '-c', 'import json,platform,sys,sysconfig; print(json.dumps({"version":list(sys.version_info[:2]),"arch":platform.machine(),"site":sysconfig.get_path("purelib")}))']));
   if (String(probe.version) !== '3,12' || !['arm64', 'aarch64', 'AMD64', 'x86_64'].includes(probe.arch) || (platform === 'darwin' ? !['arm64', 'aarch64'].includes(probe.arch) : !['AMD64', 'x86_64'].includes(probe.arch))) throw new Error('Memory runtime requires matching CPython 3.12 target architecture');
-  runChecked(run, 'cargo', ['--version']);
-  runChecked(run, 'g++', ['--version']);
+  const toolchain = {
+    cargo: runChecked(run, 'cargo', ['--version']).trim(),
+    rustc: runChecked(run, process.env.RUSTC || 'rustc', ['-vV']).trim(),
+    cc: runChecked(run, process.env.CC || 'gcc', ['--version']).trim(),
+    cxx: runChecked(run, process.env.CXX || 'g++', ['--version']).trim(),
+  };
+  if (platform === 'darwin') {
+    toolchain.sdk = runChecked(run, 'xcrun', ['--show-sdk-version']).trim();
+    toolchain.sdkBuild = runChecked(run, 'xcrun', ['--show-sdk-build-version']).trim();
+  }
   const site = path.relative(await realpath(backendDir), await realpath(probe.site)).split(path.sep).join('/');
   requiredRuntimeRelativePath(site, 'Core Python site-packages');
   const source = path.join(backendDir, MEMORY_SOURCE_PATH);
@@ -164,7 +187,7 @@ export const prepareMemoryRuntime = async ({ backendDir, python, platform = proc
       CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP: 'none',
       CARGO_PROFILE_RELEASE_STRIP: 'none',
     };
-    for (const key of ['OV_SKIP_RAGFS_BUILD', 'OV_SKIP_CPP_BUILD', 'OV_PREBUILT_BIN_DIR', 'CARGO_BUILD_TARGET', 'PYTHONPATH', 'PYTHONHOME']) delete env[key];
+    for (const key of ['OV_SKIP_RAGFS_BUILD', 'OV_SKIP_CPP_BUILD', 'OV_PREBUILT_BIN_DIR', 'OV_PREBUILT_NATIVE_DIR', 'CARGO_BUILD_TARGET', 'PYTHONPATH', 'PYTHONHOME']) delete env[key];
     const buildSource = path.join(staging, 'source');
     await cp(source, buildSource, { recursive: true, dereference: false });
     const wheels = path.join(staging, 'wheels');
@@ -174,6 +197,21 @@ export const prepareMemoryRuntime = async ({ backendDir, python, platform = proc
     env.PATH = `${path.dirname(buildPython)}${path.delimiter}${env.PATH || ''}`;
     runChecked(run, python, ['-m', 'venv', '--without-pip', buildEnv], { cwd: staging });
     runChecked(run, python, ['-m', 'pip', '--python', buildPython, 'install', '--no-compile', '-r', path.join(scriptDir, 'memory-build-constraints.txt')], { cwd: staging });
+    toolchain.cmake = runChecked(run, 'cmake', ['--version'], { env }).trim();
+    toolchain.maturin = runChecked(run, 'maturin', ['--version'], { env }).trim();
+    const nativeKey = memoryNativeCacheKey({
+      sourceFiles: sourceFiles.map((file) => ({ ...file, path: file.path.slice(MEMORY_SOURCE_PATH.length + 1) })),
+      target,
+      python: JSON.parse(runChecked(run, buildPython, ['-I', '-c', nativePythonProbe], { env })),
+      toolchain,
+      ...nativeEnvironmentIdentity(env),
+      buildConstraints: await readFile(path.join(scriptDir, 'memory-build-constraints.txt'), 'utf8'),
+      scripts: await Promise.all(['memory-runtime.mjs', 'memory-native-cache.mjs'].map(async (name) => ({ path: name, sha256: sha256(await readFile(path.join(scriptDir, name))) }))),
+    });
+    const cache = { cacheDir, key: nativeKey, target };
+    const cached = await loadMemoryNativeCache(cache);
+    if (cached) env.OV_PREBUILT_NATIVE_DIR = cached.directory;
+    console.log(`[memory-runtime] native cache ${cached ? 'hit' : 'miss'} ${nativeKey}`);
     const compileStarted = Date.now();
     console.log(`[memory-runtime] building ${target} OpenViking Core/SDK from vendored source`);
     runChecked(run, buildPython, ['-m', 'pip', 'wheel', '--no-deps', '--no-build-isolation', '--wheel-dir', wheels, buildSource], { cwd: staging, env, timeout: 1_800_000 });
@@ -190,8 +228,9 @@ export const prepareMemoryRuntime = async ({ backendDir, python, platform = proc
     runChecked(run, python, ['-m', 'pip', 'install', '--no-compile', '--no-deps', '--only-binary=:all:', '--target', targetSite, '-r', path.join(memoryDir, 'requirements.txt'), wheelPath, sdkWheel], { cwd: staging, timeout: 900_000 });
     runChecked(run, python, ['-m', 'pip', 'install', '--no-compile', '--no-deps', '--force-reinstall', localAssets.inference, localAssets.diskcache], { cwd: staging });
     validateMemoryNative(backendDir, python, run);
+    if (!cached) await storeMemoryNativeCache({ ...cache, sourceDir: targetSite });
     prunePythonBytecodeArtifacts(targetSite);
-    const sourceRecord = { url: 'https://github.com/volcengine/OpenViking', upstreamCommit: OPENVIKING_SOURCE_COMMIT, path: MEMORY_SOURCE_PATH, treeSha256, wheelSha256, sdkVersion: '0.1.17+haulbot.1', sdkWheelSha256: sha256(await readFile(sdkWheel)), build: 'native-from-vendored-source', license: 'AGPL-3.0' };
+    const sourceRecord = { url: 'https://github.com/volcengine/OpenViking', upstreamCommit: OPENVIKING_SOURCE_COMMIT, path: MEMORY_SOURCE_PATH, treeSha256, wheelSha256, sdkVersion: '0.1.17+haulbot.1', sdkWheelSha256: sha256(await readFile(sdkWheel)), nativeCacheKey: nativeKey, build: 'native-from-vendored-source', license: 'AGPL-3.0' };
     await writeFile(path.join(memoryDir, 'source.json'), `${JSON.stringify(sourceRecord, null, 2)}\n`);
     await writeFile(path.join(memoryDir, 'NOTICE.md'), [
       '# HaulBot bundled memory components',
