@@ -635,7 +635,11 @@ const main = async (options, runtime = createMainRuntime()) => {
       }
 
       try {
-        const response = await runtime.fetchWithTimeout(backendUrl, 1_200);
+        // A static page can respond before the application API finishes startup.
+        const response = await runtime.fetchWithTimeout(
+          new URL(versionsPath, backendUrl).href,
+          Math.min(1_200, deadline - runtime.now()),
+        );
         if (response.ok) {
           ready = true;
           break;

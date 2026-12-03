@@ -817,6 +817,79 @@ test('main succeeds on readiness and always runs terminate/cleanup', async () =>
   }
 });
 
+test('main waits for API readiness before starting the unchanged identity budget', async () => {
+  const fixture = await createFixtureLayout();
+  try {
+    const child = createFakeChild();
+    let now = 0;
+    let apiReady = false;
+    let probes = 0;
+    const identityPaths = [];
+    const fetchIdentity = createIdentityFetch(fixture);
+    await main({
+      backendDir: fixture.backendDir,
+      webuiDir: fixture.webuiDir,
+      startupTimeoutMs: 45_000,
+      pollIntervalMs: 500,
+      label: 'api-readiness',
+    }, {
+      ...createPreflightRuntime().runtime,
+      spawn: () => child,
+      reserveLoopbackPort: async () => 6190,
+      fetchWithTimeout: async (url, timeoutMs) => {
+        assert.equal(new URL(url).pathname, '/api/v1/stats/versions');
+        assert.ok(timeoutMs <= 1_200 && timeoutMs <= 45_000 - now);
+        probes += 1;
+        if (probes < 7) {
+          now += timeoutMs;
+          throw new Error('API still starting');
+        }
+        apiReady = true;
+        return { ok: true, status: 200 };
+      },
+      fetchIdentityBytesWithTimeout: async (url, timeoutMs) => {
+        assert.ok(apiReady, 'Static page readiness must not start identity checks');
+        assert.ok(timeoutMs <= 10_000, 'Identity checks must keep their original budget');
+        identityPaths.push(new URL(url).pathname);
+        now += 50;
+        return fetchIdentity(url);
+      },
+      sleep: async (ms) => { now += ms; },
+      now: () => now,
+    });
+    assert.equal(probes, 7);
+    assert.deepEqual(identityPaths, [
+      '/api/v1/stats/versions', '/index.html', '/assets/index.css', '/assets/index.js',
+    ]);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test('API readiness never bypasses the running resource identity checks', async () => {
+  const fixture = await createFixtureLayout();
+  try {
+    const child = createFakeChild();
+    await assert.rejects(main({
+      backendDir: fixture.backendDir,
+      webuiDir: fixture.webuiDir,
+      startupTimeoutMs: 45_000,
+      pollIntervalMs: 500,
+    }, {
+      ...createPreflightRuntime().runtime,
+      spawn: () => child,
+      reserveLoopbackPort: async () => 6190,
+      fetchWithTimeout: async () => ({ ok: true, status: 200 }),
+      fetchIdentityBytesWithTimeout: createIdentityFetch({
+        ...fixture,
+        runningVersions: { code: '4.27.0' },
+      }),
+    }), /Running Core\/WebUI version mismatch/);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
 test('main fails when backend exits before readiness and includes prefixed logs', async () => {
   const fixture = await createFixtureLayout();
   try {
