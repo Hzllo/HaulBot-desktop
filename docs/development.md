@@ -59,6 +59,22 @@ Desktop 与所选 Core 版本必须相同。若核心版本变化，先执行 pn
 
 macOS 脚本产出 DMG，Windows 脚本产出 NSIS exe。dist 中同时保存 SHA-256、对应 Core/Desktop 源码 zip、构建记录及所选核心提交。构建前后检查源码洁净与提交，Cargo 使用 --locked；Mac 同时执行嵌套签名、应用签名验证及 DMG 完整性验证。生成目录均不入 Git。
 
+### DMG 体积与镜像压实
+
+macOS 先以 `hdiutil create -format UDZO` 创建镜像，再在 `compact-dmg` 阶段使用
+`hdiutil convert -format UDZO -tasks 1` 重新封装到临时文件；完整性验证成功后才替换最终 DMG，
+随后生成 SHA-256 和构建记录。转换或验证失败立即终止，不生成成功交付记录。`-tasks` 是
+`convert` 的参数，不能传给 `create`。此步骤不重新编译应用，也不删除包内资源。
+
+2026-12-04 的真实产物验证：原 DMG 为 1,052,629,905 字节，镜像报告
+`CUDIFEncoding-bytes-wasted` 为 585,502,885 字节；单任务重封装约 6.2 秒后变为
+467,693,301 字节，减少约 55.6%，该字段归零，分区扇区与 CRC 校验一致，镜像完整性检查通过。
+这个字段表示镜像编码中未被引用的空间，区别于镜像内文件系统的空闲容量。排查异常体积时，
+使用 `hdiutil imageinfo -plist <镜像路径>` 检查 `Size Information`，不能只比较安装包文件大小。
+DMG 与 Windows NSIS 均使用 zlib；平台运行库和封装结构不同，两端体积无需完全相同。
+
+### 随包运行资源
+
 飞书数字员工随包使用固定 Node.js 24.13.0 与官方 Lark CLI 1.0.100，构建时验证各平台官方归档校验和。
 归档按固定 SHA-256 缓存在 `runtime/feishu-archives/<sha256>`，可按脚本声明的官方 URL 提前下载并以摘要命名；缓存命中仍校验摘要，缓存损坏即失败。缓存缺失时获取官方归档，验证通过才写入缓存。此目录属于构建缓存，不进入 Git 或发行包；飞书资源准备先于耗时的 OpenViking 原生编译，避免归档下载失败后重复编译。
 依赖只写入复制后的资源目录，worker 当前只使用 Node 内置模块，不运行 npm 安装，也不修改 Core checkout。
