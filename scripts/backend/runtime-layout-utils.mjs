@@ -29,6 +29,7 @@ export const copyTree = (fromPath, toPath, { dereference = false } = {}) => {
 export const createPythonInstallEnv = (env = process.env) => ({
   ...env,
   PYTHONDONTWRITEBYTECODE: '1',
+  PYTHONIOENCODING: 'utf-8',
 });
 
 export const prunePythonBytecodeArtifacts = (rootDir) => {
