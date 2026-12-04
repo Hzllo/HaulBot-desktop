@@ -35,9 +35,16 @@ for (const [platform, extension, signing] of [
       await writeFile(artifact, 'abc');
       const result = spawnSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), ['-c', `
 import platform, runpy, subprocess, sys
+from pathlib import Path
 system = sys.argv[3]
 platform.system = lambda: system
 platform.version = lambda: 'test-os-version'
+if system == 'Windows':
+    # Reproduce Windows' non-UTF-8 file default on every test host.
+    read_text = Path.read_text
+    def windows_read_text(self, encoding=None, errors=None):
+        return read_text(self, encoding=encoding or 'cp1252', errors=errors)
+    Path.read_text = windows_read_text
 def output(command, **kwargs):
     if command[0] == 'git':
         return 'b' * 40 + '\\n'

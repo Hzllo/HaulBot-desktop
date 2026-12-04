@@ -12,7 +12,7 @@ from pathlib import Path
 artifact = Path(sys.argv[1]).resolve()
 root = Path(__file__).resolve().parent.parent
 backend = root / "resources/backend"
-manifest = json.loads((backend / "runtime-manifest.json").read_text())
+manifest = json.loads((backend / "runtime-manifest.json").read_text(encoding="utf-8"))
 python = backend / manifest["python"]
 if manifest["sourceCommit"] != os.environ["ASTRBOT_SOURCE_GIT_REF"]:
     raise ValueError("Packaged Core source does not match the frozen build commit.")
