@@ -194,7 +194,10 @@ export const prepareMemoryRuntime = async ({ backendDir, python, platform = proc
     await mkdir(wheels);
     const buildEnv = path.join(staging, 'build-env');
     const buildPython = path.join(buildEnv, platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-    env.PATH = `${path.dirname(buildPython)}${path.delimiter}${env.PATH || ''}`;
+    const pathKey = platform === 'win32'
+      ? Object.keys(env).find((key) => key.toUpperCase() === 'PATH') || 'PATH'
+      : 'PATH';
+    env[pathKey] = `${path.dirname(buildPython)}${path.delimiter}${env[pathKey] || ''}`;
     runChecked(run, python, ['-m', 'venv', '--without-pip', buildEnv], { cwd: staging });
     runChecked(run, python, ['-m', 'pip', '--python', buildPython, 'install', '--no-compile', '-r', path.join(scriptDir, 'memory-build-constraints.txt')], { cwd: staging });
     toolchain.cmake = runChecked(run, 'cmake', ['--version'], { env }).trim();

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -131,9 +132,16 @@ test('resource paths reject symlinks escaping the selected bundle', { skip: proc
   }
 });
 
-for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 'python/lib/python3.12/site-packages'], ['win32', 'amd64', 'AMD64', 'python/Lib/site-packages']]) {
-  test(`source build prepares ${platform} isolated packages and shared inference without modifying the source`, async () => {
+for (const [platform, arch, runtimeArch, site, pathKey] of [
+  ['darwin', 'arm64', 'arm64', 'python/lib/python3.12/site-packages', 'PATH'],
+  ['win32', 'amd64', 'AMD64', 'python/Lib/site-packages', 'Path'],
+  ['win32', 'amd64', 'AMD64', 'python/Lib/site-packages', 'PATH'],
+]) {
+  test(`source build prepares ${platform} isolated packages with inherited ${pathKey} without modifying the source`, async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-memory-prepare-'));
+    const originalEnv = process.env;
+    const inheritedPath = [path.join(root, 'cargo-bin'), path.join(root, 'compiler-bin')].join(path.delimiter);
+    process.env = { [pathKey]: inheritedPath };
     try {
       await mkdir(path.join(root, site), { recursive: true });
       for (const relative of [MEMORY_WORKER_PATH, `${MEMORY_SOURCE_PATH}/pyproject.toml`, `${MEMORY_SOURCE_PATH}/setup.py`, `${MEMORY_SOURCE_PATH}/Cargo.lock`, `${MEMORY_SOURCE_PATH}/crates/ragfs-python/Cargo.toml`, `${MEMORY_SOURCE_PATH}/src/CMakeLists.txt`, `${MEMORY_SOURCE_PATH}/sdk/python/pyproject.toml`, `${MEMORY_SOURCE_PATH}/LICENSE`]) {
@@ -161,7 +169,7 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
           : { status: 0, stdout: JSON.stringify({ version: [3, 12], arch: runtimeArch, site: path.join(root, site) }) };
         if (args[2] === 'wheel') {
           const dir = args[args.indexOf('--wheel-dir') + 1];
-          const sdk = args.at(-1).endsWith('sdk/python');
+          const sdk = args.at(-1).endsWith(path.join('sdk', 'python'));
           if (!sdk) pythonSource = fs.readFileSync(path.join(args.at(-1), 'openviking/__init__.py'), 'utf8');
           fs.writeFileSync(path.join(dir, sdk ? 'openviking_sdk-0.1.17+haulbot.1-py3-none-any.whl' : 'openviking-0.5.7-cp310-abi3-fixture.whl'), sdk ? 'source SDK wheel' : pythonSource);
           return { status: 0, stdout: '' };
@@ -188,12 +196,22 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
       assert.equal(runtime.source.build, 'native-from-vendored-source');
       assert.equal(await readFile(path.join(root, MEMORY_SOURCE_PATH, 'setup.py'), 'utf8'), 'source fixture');
       const build = calls.find((call) => call.args[2] === 'wheel');
+      const child = spawnSync(process.execPath, ['-e', `
+const keys = Object.keys(process.env).filter(key => key.toUpperCase() === 'PATH').sort();
+process.stdout.write(JSON.stringify({ keys, value: process.env[keys[0]] }));
+`], { env: build.options.env, encoding: 'utf8' });
+      assert.equal(child.status, 0, child.stderr);
+      const childPath = JSON.parse(child.stdout);
+      assert.deepEqual(childPath, {
+        keys: [pathKey],
+        value: `${path.dirname(build.command)}${path.delimiter}${inheritedPath}`,
+      });
       assert.equal(build.options.env.OV_SKIP_OV_BUILD, '1');
       assert.equal(build.options.env.OV_REQUIRE_RAGFS_BUILD, '1');
       assert.equal(build.options.env.OV_SKIP_CPP_BUILD, undefined);
       assert.notEqual(build.args.at(-1), path.join(root, MEMORY_SOURCE_PATH));
       assert.notEqual(build.command, 'fixture-python');
-      assert.ok(calls.some((call) => call.args[2] === 'wheel' && call.args.at(-1).endsWith('sdk/python')));
+      assert.ok(calls.some((call) => call.args[2] === 'wheel' && call.args.at(-1).endsWith(path.join('sdk', 'python'))));
       await validateMemoryRuntime(root, runtime);
       assert.equal(build.options.env.OV_PREBUILT_NATIVE_DIR, undefined);
       await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'openviking/__init__.py'), 'updated Python source');
@@ -202,13 +220,13 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
       assert.notEqual(updated.source.treeSha256, runtime.source.treeSha256);
       assert.notEqual(updated.source.wheelSha256, runtime.source.wheelSha256);
       assert.equal(await readFile(path.join(root, 'memory/site-packages/openviking/__init__.py'), 'utf8'), 'updated Python source');
-      const builds = calls.filter((call) => call.args[2] === 'wheel' && !call.args.at(-1).endsWith('sdk/python'));
+      const builds = calls.filter((call) => call.args[2] === 'wheel' && !call.args.at(-1).endsWith(path.join('sdk', 'python')));
       assert.ok(builds[1].options.env.OV_PREBUILT_NATIVE_DIR.startsWith(cacheDir));
       assert.equal(calls.filter((call) => call.args.includes('embedding')).length, 2);
       await writeFile(path.join(root, MEMORY_SOURCE_PATH, 'Cargo.lock'), 'updated native dependency');
       const nativeChanged = await prepare();
       assert.notEqual(nativeChanged.source.nativeCacheKey, updated.source.nativeCacheKey);
-      assert.equal(calls.filter((call) => call.args[2] === 'wheel' && !call.args.at(-1).endsWith('sdk/python'))[2].options.env.OV_PREBUILT_NATIVE_DIR, undefined);
+      assert.equal(calls.filter((call) => call.args[2] === 'wheel' && !call.args.at(-1).endsWith(path.join('sdk', 'python')))[2].options.env.OV_PREBUILT_NATIVE_DIR, undefined);
       nativeFailure = true;
       await assert.rejects(prepare(), /native load failure/);
       const entries = await readdir(cacheDir);
@@ -221,6 +239,7 @@ for (const [platform, arch, runtimeArch, site] of [['darwin', 'arm64', 'arm64', 
       await rm(path.join(assetsDir, assets.model.filename));
       await assert.rejects(prepare(), /local resource unavailable/);
     } finally {
+      process.env = originalEnv;
       await rm(root, { recursive: true, force: true });
     }
   });
