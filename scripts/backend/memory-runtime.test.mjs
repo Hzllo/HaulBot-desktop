@@ -141,7 +141,11 @@ for (const [platform, arch, runtimeArch, site, pathKey] of [
     const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-memory-prepare-'));
     const originalEnv = process.env;
     const inheritedPath = [path.join(root, 'cargo-bin'), path.join(root, 'compiler-bin')].join(path.delimiter);
-    process.env = { [pathKey]: inheritedPath };
+    const fixtureEnv = { ...originalEnv };
+    for (const key of Object.keys(fixtureEnv)) {
+      if (key.toUpperCase() === 'PATH') delete fixtureEnv[key];
+    }
+    process.env = { ...fixtureEnv, [pathKey]: inheritedPath, TEMP: root, TMP: root, TMPDIR: root };
     try {
       await mkdir(path.join(root, site), { recursive: true });
       for (const relative of [MEMORY_WORKER_PATH, `${MEMORY_SOURCE_PATH}/pyproject.toml`, `${MEMORY_SOURCE_PATH}/setup.py`, `${MEMORY_SOURCE_PATH}/Cargo.lock`, `${MEMORY_SOURCE_PATH}/crates/ragfs-python/Cargo.toml`, `${MEMORY_SOURCE_PATH}/src/CMakeLists.txt`, `${MEMORY_SOURCE_PATH}/sdk/python/pyproject.toml`, `${MEMORY_SOURCE_PATH}/LICENSE`]) {
