@@ -49,8 +49,10 @@ pub fn resolve_packaged_resource_path(
     relative_path: &str,
 ) -> Result<PathBuf, String> {
     let packaged_path = packaged_resource_relative_path(location, relative_path);
+    // Windows resource paths are verbatim (\\?\D:\...); child processes derive their Node entry points from these paths.
     app.path()
         .resolve(&packaged_path, BaseDirectory::Resource)
+        .map(|path| dunce::simplified(&path).to_path_buf())
         .map_err(|error| {
             format!(
                 "failed to resolve {} resource {}: {}",

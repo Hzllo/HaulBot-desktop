@@ -143,7 +143,8 @@ fn resolve_manifest_file(
             root.display()
         ));
     }
-    Ok(canonical_candidate)
+    // The containment check needs canonical paths; the backend must receive plain Windows paths.
+    Ok(dunce::simplified(&canonical_candidate).to_path_buf())
 }
 
 fn sha256_file(path: &Path) -> Result<String, String> {
@@ -1755,6 +1756,35 @@ mod tests {
             .expect_err("symlink escape must fail");
 
         assert!(error.contains("entrypoint escapes packaged resource directory"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn backend_launch_paths_drop_the_verbatim_prefix() {
+        let temp_dir = tempfile::tempdir().expect("create temp dir");
+        let mut candidate = create_bundle_candidate(
+            &temp_dir,
+            "verbatim",
+            "direct",
+            DESKTOP_VERSION,
+            CORE_VERSION,
+            "v4.27.4",
+        );
+        // Tauri resolves Windows resource directories as \\?\D:\... paths.
+        candidate.backend_dir = fs::canonicalize(&candidate.backend_dir).expect("canonical root");
+        assert!(candidate.backend_dir.to_string_lossy().starts_with(r"\\?\"));
+
+        let selected = validate_fixture_candidate(candidate, DESKTOP_VERSION)
+            .expect("verbatim resource root must validate");
+
+        for path in [&selected.python_path, &selected.launch_script_path] {
+            let text = path.to_string_lossy();
+            assert!(!text.starts_with(r"\\?\"), "verbatim path: {text}");
+            assert!(
+                path.is_absolute() && path.is_file(),
+                "unusable path: {text}"
+            );
+        }
     }
 
     #[test]
