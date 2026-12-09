@@ -160,9 +160,6 @@ async function createRuntime(options = {}) {
         if (options.onRequest) return options.onRequest(payload);
         return { granted: false, reason: 'declined' };
       }
-      if (command === 'desktop_bridge_get_auth_token') {
-        return options.authResult ?? { ok: false, reason: 'password login' };
-      }
       if (command === 'desktop_bridge_get_backend_state') {
         return { ok: true, reason: null };
       }
@@ -584,17 +581,6 @@ test('a token written after bootstrap starts loading without duplicate work', as
 
   runtime.localStorage.setItem('token', 'new-jwt');
   await settle();
-  assert.equal(runtime.requests.length, 2);
-  assert.equal(runtime.scripts.length, 1);
-});
-
-test('a successful desktop auth refresh also triggers extension loading', async () => {
-  const runtime = await createRuntime({
-    token: null,
-    authResult: { ok: true, token: 'refresh-jwt', username: 'astrbot' },
-  });
-
-  assert.equal(runtime.localStorage.getItem('token'), 'refresh-jwt');
   assert.equal(runtime.requests.length, 2);
   assert.equal(runtime.scripts.length, 1);
 });

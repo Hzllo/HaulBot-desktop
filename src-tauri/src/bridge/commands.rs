@@ -18,8 +18,7 @@ use crate::bridge::updater_types::{
 use crate::desktop_settings::{self, StartupTheme};
 use crate::{
     append_desktop_log, restart_backend_flow, runtime_paths, shell_locale, tray,
-    BackendBridgeResult, BackendBridgeState, BackendState, DesktopAuthBridgeResult,
-    DEFAULT_SHELL_LOCALE,
+    BackendBridgeResult, BackendBridgeState, BackendState, DEFAULT_SHELL_LOCALE,
 };
 
 fn parse_openable_url(raw_url: &str) -> Result<Url, String> {
@@ -87,47 +86,6 @@ pub(crate) fn desktop_bridge_is_desktop_runtime() -> bool {
 pub(crate) fn desktop_bridge_get_backend_state(app_handle: AppHandle) -> BackendBridgeState {
     let state = app_handle.state::<BackendState>();
     state.bridge_state(&app_handle)
-}
-
-#[tauri::command]
-pub(crate) async fn desktop_bridge_get_auth_token(
-    app_handle: AppHandle,
-) -> DesktopAuthBridgeResult {
-    let task_result = tauri::async_runtime::spawn_blocking(move || {
-        let state = app_handle.state::<BackendState>();
-        state.request_desktop_auth_session()
-    })
-    .await;
-
-    match task_result {
-        Ok(Some(session)) => DesktopAuthBridgeResult {
-            ok: true,
-            token: Some(session.token),
-            username: Some(session.username),
-            reason: None,
-        },
-        Ok(None) => DesktopAuthBridgeResult {
-            ok: false,
-            token: None,
-            username: None,
-            reason: Some("Desktop passwordless authentication is unavailable.".to_string()),
-        },
-        Err(join_error) => {
-            let failure_kind = match &join_error {
-                tauri::Error::JoinError(error) if error.is_panic() => "panicked",
-                _ => "failed to complete",
-            };
-            append_desktop_log(&format!(
-                "desktop authentication task {failure_kind}: {join_error}"
-            ));
-            DesktopAuthBridgeResult {
-                ok: false,
-                token: None,
-                username: None,
-                reason: Some("Desktop authentication task failed.".to_string()),
-            }
-        }
-    }
 }
 
 #[tauri::command]

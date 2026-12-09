@@ -6,11 +6,7 @@ use std::{
 
 use url::{Host, Url};
 
-use crate::{
-    backend::http_response,
-    desktop_auth::{DesktopAuthSession, DESKTOP_SESSION_ENDPOINT, DESKTOP_SESSION_HEADER},
-    BackendState, DESKTOP_AUTH_REQUEST_TIMEOUT_MS, GRACEFUL_RESTART_START_TIME_TIMEOUT_MS,
-};
+use crate::{backend::http_response, BackendState, GRACEFUL_RESTART_START_TIME_TIMEOUT_MS};
 
 const MAX_BACKEND_HTTP_HEADER_BYTES: usize = 64 * 1024;
 const MAX_BACKEND_HTTP_BODY_BYTES: usize = 32 * 1024 * 1024;
@@ -126,11 +122,8 @@ impl ResponseReader for TcpStream {
     }
 }
 
-#[derive(Default)]
 struct BackendRequestOptions<'a> {
     auth_token: Option<&'a str>,
-    desktop_session_secret: Option<&'a str>,
-    require_loopback: bool,
 }
 
 impl BackendState {
@@ -181,10 +174,7 @@ impl BackendState {
             api_path,
             timeout_ms,
             body,
-            BackendRequestOptions {
-                auth_token,
-                ..BackendRequestOptions::default()
-            },
+            BackendRequestOptions { auth_token },
         )
     }
 
@@ -208,9 +198,6 @@ impl BackendState {
         let deadline = Instant::now().checked_add(timeout)?;
         let addrs = (host, port).to_socket_addrs().ok()?;
         let mut stream = addrs.into_iter().find_map(|address| {
-            if options.require_loopback && !is_loopback_socket_address(&address) {
-                return None;
-            }
             let remaining = deadline.checked_duration_since(Instant::now())?;
             if remaining.is_zero() {
                 return None;
@@ -238,11 +225,6 @@ impl BackendState {
             .and_then(sanitize_authorization_token)
             .map(|token| format!("Authorization: Bearer {token}\r\n"))
             .unwrap_or_default();
-        let desktop_session_header = options
-            .desktop_session_secret
-            .and_then(sanitize_desktop_session_secret)
-            .map(|secret| format!("{DESKTOP_SESSION_HEADER}: {secret}\r\n"))
-            .unwrap_or_default();
         let request = format!(
             "{method} {request_target} HTTP/1.1\r\n\
 Host: {host}\r\n\
@@ -252,7 +234,6 @@ Cache-Control: no-cache\r\n\
 Pragma: no-cache\r\n\
 Connection: close\r\n\
 {authorization_header}\
-{desktop_session_header}\
 Content-Type: application/json\r\n\
 Content-Length: {}\r\n\
 \r\n\
@@ -330,53 +311,6 @@ Content-Length: {}\r\n\
         )?;
         http_response::parse_backend_start_time(&payload)
     }
-
-    pub(crate) fn request_desktop_auth_session(&self) -> Option<DesktopAuthSession> {
-        let response = self.request_backend_response_bytes_internal(
-            "POST",
-            DESKTOP_SESSION_ENDPOINT,
-            DESKTOP_AUTH_REQUEST_TIMEOUT_MS,
-            Some("{}"),
-            BackendRequestOptions {
-                desktop_session_secret: Some(self.desktop_session_secret.as_str()),
-                require_loopback: true,
-                ..BackendRequestOptions::default()
-            },
-        )?;
-        let payload = http_response::parse_http_json_response(&response)?;
-        parse_desktop_auth_session(&payload)
-    }
-}
-
-fn is_loopback_socket_address(address: &std::net::SocketAddr) -> bool {
-    match address.ip() {
-        std::net::IpAddr::V4(ipv4) => ipv4.is_loopback(),
-        std::net::IpAddr::V6(ipv6) => {
-            ipv6.is_loopback() || ipv6.to_ipv4_mapped().is_some_and(|ipv4| ipv4.is_loopback())
-        }
-    }
-}
-
-fn parse_desktop_auth_session(payload: &serde_json::Value) -> Option<DesktopAuthSession> {
-    if payload.get("status").and_then(|value| value.as_str()) != Some("ok") {
-        return None;
-    }
-
-    let data = payload.get("data")?;
-    let token = data
-        .get("token")
-        .and_then(|value| value.as_str())
-        .and_then(sanitize_authorization_token)?
-        .to_string();
-    let username = data.get("username")?.as_str()?.trim();
-    if username.is_empty() {
-        return None;
-    }
-
-    Some(DesktopAuthSession {
-        token,
-        username: username.to_string(),
-    })
 }
 
 fn is_complete_http_response(raw: &[u8]) -> bool {
@@ -411,17 +345,6 @@ fn sanitize_authorization_token(token: &str) -> Option<&str> {
         return None;
     }
     Some(token)
-}
-
-fn sanitize_desktop_session_secret(value: &str) -> Option<&str> {
-    if value.len() != 64
-        || !value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    {
-        return None;
-    }
-    Some(value)
 }
 
 fn response_exceeds_limits(raw: &[u8]) -> bool {
@@ -801,26 +724,6 @@ mod tests {
     }
 
     #[test]
-    fn desktop_secret_requests_only_accept_loopback_socket_addresses() {
-        assert!(is_loopback_socket_address(
-            &"127.0.0.1:6185".parse().expect("IPv4 address should parse")
-        ));
-        assert!(is_loopback_socket_address(
-            &"[::1]:6185".parse().expect("IPv6 address should parse")
-        ));
-        assert!(is_loopback_socket_address(
-            &"[::ffff:127.0.0.1]:6185"
-                .parse()
-                .expect("mapped IPv6 address should parse")
-        ));
-        assert!(!is_loopback_socket_address(
-            &"192.168.1.10:6185"
-                .parse()
-                .expect("remote address should parse")
-        ));
-    }
-
-    #[test]
     fn sanitize_authorization_token_rejects_crlf() {
         assert_eq!(sanitize_authorization_token("abc\r\ndef"), None);
     }
@@ -828,53 +731,6 @@ mod tests {
     #[test]
     fn sanitize_authorization_token_trims_and_accepts_normal_token() {
         assert_eq!(sanitize_authorization_token("  token  "), Some("token"));
-    }
-
-    #[test]
-    fn sanitize_desktop_session_secret_requires_256_bit_lowercase_hex() {
-        let secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-        assert_eq!(sanitize_desktop_session_secret(secret), Some(secret));
-        assert_eq!(sanitize_desktop_session_secret(""), None);
-        assert_eq!(sanitize_desktop_session_secret("abc123"), None);
-        assert_eq!(
-            sanitize_desktop_session_secret(
-                "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
-            ),
-            None
-        );
-        assert_eq!(
-            sanitize_desktop_session_secret(
-                "0123456789abcdef0123456789abcdef\r\nInjected: true!!!!!!!!!!!!!!!"
-            ),
-            None
-        );
-    }
-
-    #[test]
-    fn parse_desktop_auth_session_requires_successful_complete_payload() {
-        let payload = serde_json::json!({
-            "status": "ok",
-            "data": {
-                "token": "desktop-jwt",
-                "username": "astrbot"
-            }
-        });
-
-        let session = parse_desktop_auth_session(&payload).expect("session should parse");
-        assert_eq!(session.token, "desktop-jwt");
-        assert_eq!(session.username, "astrbot");
-
-        assert!(parse_desktop_auth_session(&serde_json::json!({
-            "status": "error",
-            "data": {"token": "desktop-jwt", "username": "astrbot"}
-        }))
-        .is_none());
-        assert!(parse_desktop_auth_session(&serde_json::json!({
-            "status": "ok",
-            "data": {"token": "desktop-jwt"}
-        }))
-        .is_none());
     }
 
     #[test]
