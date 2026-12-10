@@ -143,6 +143,17 @@ fn remaining_probe_time(deadline: Instant) -> std::io::Result<Duration> {
         .ok_or_else(|| ErrorKind::TimedOut.into())
 }
 
+// Only the Windows loopback probe calls this outside tests.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_loopback_socket_address(address: &std::net::SocketAddr) -> bool {
+    match address.ip() {
+        std::net::IpAddr::V4(ipv4) => ipv4.is_loopback(),
+        std::net::IpAddr::V6(ipv6) => {
+            ipv6.is_loopback() || ipv6.to_ipv4_mapped().is_some_and(|ipv4| ipv4.is_loopback())
+        }
+    }
+}
+
 #[cfg(windows)]
 mod windows_loopback_probe {
     use std::{
@@ -634,6 +645,33 @@ fn read_http_response_bytes<R: ResponseReader>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loopback_socket_address_matches_only_loopback_hosts() {
+        for loopback in [
+            "127.0.0.1:6185",
+            "127.10.20.30:80",
+            "[::1]:6185",
+            "[::ffff:127.0.0.1]:6185",
+        ] {
+            assert!(
+                is_loopback_socket_address(&loopback.parse().unwrap()),
+                "{loopback}"
+            );
+        }
+        for remote in [
+            "10.0.0.1:6185",
+            "0.0.0.0:6185",
+            "[::]:6185",
+            "[::ffff:10.0.0.1]:6185",
+            "[2001:db8::1]:443",
+        ] {
+            assert!(
+                !is_loopback_socket_address(&remote.parse().unwrap()),
+                "{remote}"
+            );
+        }
+    }
 
     #[test]
     fn restart_endpoint_probe_retries_do_not_accumulate_blocked_resolvers() {
