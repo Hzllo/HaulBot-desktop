@@ -10,9 +10,7 @@ use std::{
 };
 use tauri::menu::{CheckMenuItem, MenuItem};
 
-use crate::{
-    backend, desktop_auth::DesktopSessionSecret, exit_state, process_control, DEFAULT_BACKEND_URL,
-};
+use crate::{backend, exit_state, process_control, DEFAULT_BACKEND_URL};
 
 #[derive(Clone)]
 pub(crate) struct TrayMenuState {
@@ -136,7 +134,6 @@ pub(crate) struct BackendState {
     /// Keep a timed-out DNS worker reserved until it finishes, so retries stay bounded.
     pub(crate) endpoint_resolver: Mutex<Option<std::thread::JoinHandle<()>>>,
     pub(crate) restart_auth_token: Mutex<Option<String>>,
-    pub(crate) desktop_session_secret: DesktopSessionSecret,
     pub(crate) startup_loading_mode: Mutex<Option<&'static str>>,
     pub(crate) log_rotator_stop: Mutex<Option<Arc<AtomicBool>>>,
     pub(crate) exit_state: Mutex<exit_state::ExitStateMachine>,
@@ -159,15 +156,6 @@ pub(crate) struct BackendBridgeState {
 #[derive(Debug, serde::Serialize)]
 pub(crate) struct BackendBridgeResult {
     pub(crate) ok: bool,
-    pub(crate) reason: Option<String>,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct DesktopAuthBridgeResult {
-    pub(crate) ok: bool,
-    pub(crate) token: Option<String>,
-    pub(crate) username: Option<String>,
     pub(crate) reason: Option<String>,
 }
 
@@ -201,8 +189,6 @@ impl Default for BackendState {
             ),
             endpoint_resolver: Mutex::new(None),
             restart_auth_token: Mutex::new(None),
-            desktop_session_secret: DesktopSessionSecret::generate()
-                .expect("failed to generate secure desktop session secret"),
             startup_loading_mode: Mutex::new(None),
             log_rotator_stop: Mutex::new(None),
             exit_state: Mutex::new(exit_state::ExitStateMachine::default()),

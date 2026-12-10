@@ -53,7 +53,6 @@ version = "4.30.0-beta.2"
 dependencies = [
  "chrono",
  "dunce",
- "getrandom 0.3.4",
  "home",
  "semver",
  "serde",

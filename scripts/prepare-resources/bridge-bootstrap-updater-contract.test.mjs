@@ -28,7 +28,7 @@ function createStorage(values) {
   };
 }
 
-function runBootstrap(source, authResults, sharedState = {}) {
+function runBootstrap(source, sharedState = {}) {
   const localValues = sharedState.localValues || new Map();
   const sessionValues = sharedState.sessionValues || new Map();
   const navigation = sharedState.navigation || { reloads: 0 };
@@ -85,16 +85,6 @@ function runBootstrap(source, authResults, sharedState = {}) {
         }
         if (command === 'desktop_bridge_install_app_update' && sharedState.install) {
           return sharedState.install();
-        }
-        if (command === 'desktop_bridge_get_auth_token') {
-          const authResult = authResults.shift();
-          if (authResult instanceof Error) {
-            throw authResult;
-          }
-          return authResult ?? {
-            ok: false,
-            reason: 'No desktop auth response.',
-          };
         }
         if (command === 'plugin:event|listen') {
           throw new Error('event bridge is not configured in this test');
@@ -172,7 +162,7 @@ test('Dashboard reports its document revision only when its own load completes',
     readyState: 'loading',
     addEventListener: (event, handler) => listeners.set(event, handler),
   };
-  const { invocations } = runBootstrap(source, [], state);
+  const { invocations } = runBootstrap(source, state);
   const readyRevisions = () => invocations
     .filter(({ command }) => command === 'desktop_bridge_dashboard_loaded')
     .map(({ payload }) => payload.revision);
@@ -181,18 +171,18 @@ test('Dashboard reports its document revision only when its own load completes',
   listeners.get('load')?.();
   assert.deepEqual(readyRevisions(), [7]);
 
-  const completed = runBootstrap(source, [], { themeRevision: 8, readyState: 'complete' });
+  const completed = runBootstrap(source, { themeRevision: 8, readyState: 'complete' });
   assert.equal(completed.invocations.find(({ command }) => command === 'desktop_bridge_dashboard_loaded')
     ?.payload.revision, 8);
 
-  const other = runBootstrap(source, [], { dashboardOrigin: 'http://localhost:1420', readyState: 'complete' });
+  const other = runBootstrap(source, { dashboardOrigin: 'http://localhost:1420', readyState: 'complete' });
   assert.equal(other.invocations.some(({ command }) => command === 'desktop_bridge_dashboard_loaded'), false);
 });
 
 test('startup theme requests carry the native revision of their Dashboard document', async () => {
   const source = await readFile(bootstrapPath, 'utf8');
   for (const themeRevision of [1, 2]) {
-    const { invocations } = runBootstrap(source, [], { themeRevision });
+    const { invocations } = runBootstrap(source, { themeRevision });
     await flushAsyncWork();
     const request = invocations.find(({ command }) => command === 'desktop_bridge_set_startup_theme');
     assert.equal(request?.payload.revision, themeRevision);
@@ -202,7 +192,7 @@ test('startup theme requests carry the native revision of their Dashboard docume
 for (const allowStorageOverrides of [false, true]) {
   test(`bridge saves theme changes with ${allowStorageOverrides ? 'own' : 'prototype'} storage methods`, async () => {
     const source = await readFile(bootstrapPath, 'utf8');
-    const { localStorage, sessionStorage, invocations } = runBootstrap(source, [], {
+    const { localStorage, sessionStorage, invocations } = runBootstrap(source, {
       nativeStorage: true,
       allowStorageOverrides,
       localValues: new Map([['uiTheme', 'PurpleThemeDark']]),
@@ -233,7 +223,7 @@ test('bridge waits for an in-flight theme save before sending the latest choice'
   const source = await readFile(bootstrapPath, 'utf8');
   let finishDarkSave;
   const darkSave = new Promise((resolve) => { finishDarkSave = resolve; });
-  const { localStorage, invocations } = runBootstrap(source, [], {
+  const { localStorage, invocations } = runBootstrap(source, {
     nativeStorage: true,
     localValues: new Map([['themeMode', 'dark']]),
     saveTheme: (theme) => theme === 'dark' ? darkSave : undefined,
@@ -254,7 +244,7 @@ test('bridge retries repeated startup theme save failures until the save succeed
   const retryDelays = [1000, 2000, 4000, 8000, 16000, 30000, 30000];
   let failuresRemaining = retryDelays.length;
   const timers = [];
-  const { invocations } = runBootstrap(source, [], {
+  const { invocations } = runBootstrap(source, {
     nativeStorage: true,
     localValues: new Map([['themeMode', 'dark']]),
     saveTheme() {
@@ -277,7 +267,7 @@ test('bridge retries an interrupted theme storage read without a storage mutatio
   const source = await readFile(bootstrapPath, 'utf8');
   let failuresRemaining = 2;
   const timers = [];
-  const { invocations } = runBootstrap(source, [], {
+  const { invocations } = runBootstrap(source, {
     nativeStorage: true,
     localValues: new Map([['themeMode', 'dark']]),
     beforeStorageRead(key) {
@@ -300,7 +290,7 @@ test('bridge interrupts retry backoff when the Dashboard theme changes', async (
   const source = await readFile(bootstrapPath, 'utf8');
   const timers = new Map();
   let nextTimerId = 0;
-  const { invocations, localStorage } = runBootstrap(source, [], {
+  const { invocations, localStorage } = runBootstrap(source, {
     nativeStorage: true,
     localValues: new Map([['themeMode', 'dark']]),
     saveTheme(theme) {
@@ -339,7 +329,7 @@ test('bridge bootstrap exposes a repair install action through the desktop bridg
   const source = await readFile(bootstrapPath, 'utf8');
   assert.match(source, /OPEN_REPAIR_INSTALL:\s*'desktop_bridge_open_repair_install'/);
 
-  const runtime = runBootstrap(source, []);
+  const runtime = runBootstrap(source);
   const result = await runtime.window.astrbotDesktop.openRepairInstall();
 
   assert.equal(result.ok, true);
@@ -352,7 +342,7 @@ test('bridge bootstrap exposes a repair install action through the desktop bridg
 test('manual installation preserves the native refusal without progress subscriptions', async () => {
   const source = await readFile(bootstrapPath, 'utf8');
   let listeners = 0;
-  const runtime = runBootstrap(source, [], {
+  const runtime = runBootstrap(source, {
     event: { listen(name) { if (name === 'astrbot://app-update-progress') listeners += 1; return () => {}; } },
     install() { return { ok: false, reason: 'Download the HaulBot installer and quit HaulBot.' }; },
   });
@@ -363,106 +353,27 @@ test('manual installation preserves the native refusal without progress subscrip
   assert.equal(runtime.invocations.filter(({ command }) => command === 'desktop_bridge_install_app_update').length, 1);
 });
 
-test('bridge bootstrap owns desktop passwordless authentication lifecycle', async () => {
+test('bridge bootstrap leaves dashboard login to the TMS account form', async () => {
   const source = await readFile(bootstrapPath, 'utf8');
+  assert.doesNotMatch(source, /desktop_bridge_get_auth_token|refreshDesktopAuthSession/);
 
-  assert.match(source, /GET_AUTH_TOKEN:\s*'desktop_bridge_get_auth_token'/);
-  assert.match(source, /refreshAuthSession:\s*refreshDesktopAuthSession/);
-  assert.match(source, /localStorage\?\.setItem\(TOKEN_STORAGE_KEY, token\)/);
-  assert.match(source, /localStorage\?\.setItem\(USER_STORAGE_KEY, username\)/);
-  assert.match(source, /void refreshDesktopAuthSession\(\);/);
-  assert.match(
-    source,
-    /window\.setInterval\(refreshDesktopAuthSession, DESKTOP_AUTH_REFRESH_INTERVAL_MS\)/,
+  const runtime = runBootstrap(source);
+  await flushAsyncWork();
+  runtime.localStorage.setItem('token', 'tms-session-jwt');
+  await flushAsyncWork();
+  const before = runtime.invocations.length;
+  runtime.localStorage.removeItem('token');
+  await flushAsyncWork();
+
+  // Removing the token only clears the shell copy; it never signs the user back in.
+  assert.deepEqual(
+    runtime.invocations.slice(before).map(({ command, payload }) => [command, payload.authToken]),
+    [['desktop_bridge_set_auth_token', null]],
   );
-});
-
-test('bridge bootstrap reloads once after initial auth and reacquires a removed token', async () => {
-  const source = await readFile(bootstrapPath, 'utf8');
-  const sharedState = {};
-  const firstRuntime = runBootstrap(
-    source,
-    [{ ok: true, token: 'first-jwt', username: 'astrbot' }],
-    sharedState,
-  );
-
-  await flushAsyncWork();
-  await flushAsyncWork();
-  assert.equal(firstRuntime.localStorage.getItem('token'), 'first-jwt');
-  assert.equal(firstRuntime.localStorage.getItem('user'), 'astrbot');
-  assert.equal(firstRuntime.navigation.reloads, 1);
-  assert.equal(firstRuntime.window.location.hash, '#/auth/login');
-  assert.equal(firstRuntime.intervals.length, 1);
-  assert.equal(firstRuntime.intervals[0].delay, 6 * 60 * 60 * 1000);
-
-  const reloadedRuntime = runBootstrap(
-    source,
-    [
-      { ok: true, token: 'second-jwt', username: 'astrbot' },
-      { ok: true, token: 'third-jwt', username: 'astrbot' },
-    ],
-    sharedState,
-  );
-  await flushAsyncWork();
-  await flushAsyncWork();
-  assert.equal(reloadedRuntime.localStorage.getItem('token'), 'second-jwt');
-  assert.equal(reloadedRuntime.navigation.reloads, 1);
-  assert.equal(reloadedRuntime.window.location.hash, '#/auth/login');
-
-  sharedState.appMounted = true;
-  reloadedRuntime.localStorage.removeItem('token');
-  await flushAsyncWork();
-  await flushAsyncWork();
-  assert.equal(reloadedRuntime.localStorage.getItem('token'), 'third-jwt');
-  assert.equal(reloadedRuntime.navigation.reloads, 1);
-  assert.equal(reloadedRuntime.window.location.hash, '/welcome');
-  assert.ok(
-    reloadedRuntime.invocations.filter(
-      ({ command }) => command === 'desktop_bridge_get_auth_token',
-    ).length >= 2,
-  );
-});
-
-test('bridge bootstrap preserves password login fallback for older backends', async () => {
-  const source = await readFile(bootstrapPath, 'utf8');
-  const runtime = runBootstrap(source, [
-    { ok: false, reason: 'Desktop passwordless authentication is unavailable.' },
-  ]);
-
-  await flushAsyncWork();
-  await flushAsyncWork();
   assert.equal(runtime.localStorage.getItem('token'), null);
   assert.equal(runtime.window.location.hash, '#/auth/login');
-});
-
-test('bridge bootstrap handles rejected desktop authentication bridge calls', async () => {
-  const source = await readFile(bootstrapPath, 'utf8');
-  const runtime = runBootstrap(source, [new Error('desktop auth bridge unavailable')]);
-
-  const result = await runtime.window.astrbotDesktop.refreshAuthSession();
-
-  assert.equal(result?.ok, false);
-  assert.equal(result?.reason, 'Error: desktop auth bridge unavailable');
-  assert.equal(runtime.localStorage.getItem('token'), null);
-  assert.equal(runtime.window.location.hash, '#/auth/login');
-});
-
-test('bridge bootstrap normalizes unexpected desktop authentication refresh errors', async () => {
-  const source = await readFile(bootstrapPath, 'utf8');
-  const invalidAuthResult = { ok: true, username: 'astrbot' };
-  Object.defineProperty(invalidAuthResult, 'token', {
-    get() {
-      throw new Error('unexpected token access failure');
-    },
-  });
-  const runtime = runBootstrap(source, [invalidAuthResult]);
-
-  const result = await runtime.window.astrbotDesktop.refreshAuthSession();
-
-  assert.equal(result?.ok, false);
-  assert.equal(result?.reason, 'Unable to refresh desktop authentication.');
-  assert.equal(runtime.localStorage.getItem('token'), null);
-  assert.equal(runtime.window.location.hash, '#/auth/login');
+  assert.equal(runtime.intervals.length, 0);
+  assert.equal(runtime.window.astrbotDesktop.refreshAuthSession, undefined);
 });
 
 test('bridge bootstrap transport placeholders are backed by the shared contract', async () => {
