@@ -18,8 +18,8 @@ test('packaging refuses Desktop files rewritten by resource preparation', async 
       sw_vers: '#!/bin/sh\necho 14.0\n',
       uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
       git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; -C*) exit 0 ;; *status*) if [ -f changed ]; then echo " M src-tauri/Cargo.toml"; fi ;; esac\n',
-      node: '#!/bin/sh\ncase "$*" in *resolve-build-source*) exit 0 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *) echo 4.30.0-beta.2 ;; esac\n',
-      python: '#!/bin/sh\necho 4.30.0-beta.2\n',
+      node: '#!/bin/sh\ncase "$*" in *resolve-build-source*) exit 0 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *) echo 4.30.4 ;; esac\n',
+      python: '#!/bin/sh\necho 4.30.4\n',
       pnpm: '#!/bin/sh\ntouch changed\n',
     };
     for (const [name, source] of Object.entries(commands)) {
@@ -51,7 +51,7 @@ for (const failure of ['', 'convert', 'verify']) {
         sw_vers: '#!/bin/sh\necho 14.0\n',
         uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
         git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; esac\n',
-        node: '#!/bin/sh\ncase "$*" in *build-preflight*) test "$ASTRBOT_DESKTOP_TARGET_ARCH" = arm64 || exit 12 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch feishu-finalized ;; *finalize-memory*) test -f signed -a -f feishu-finalized || exit 8; touch finalized ;; *) echo 4.30.0-beta.2 ;; esac\n',
+        node: '#!/bin/sh\ncase "$*" in *build-preflight*) test "$ASTRBOT_DESKTOP_TARGET_ARCH" = arm64 || exit 12 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch feishu-finalized ;; *finalize-memory*) test -f signed -a -f feishu-finalized || exit 8; touch finalized ;; *) echo 4.30.4 ;; esac\n',
         cargo: '#!/bin/sh\ntest -f finalized || exit 9\necho "$*" >> cargo-commands\n',
         pnpm: '#!/bin/sh\nif [ "$1" = exec ]; then test -f finalized || exit 10; mkdir -p src-tauri/target/aarch64-apple-darwin/release/bundle/macos/HaulBot.app; fi\n',
         codesign: '#!/bin/sh\nexit 0\n',
@@ -90,7 +90,7 @@ for (const failure of ['', 'convert', 'verify']) {
         const expected = failure === 'convert' ? ['create', 'convert'] : ['create', 'convert', 'verify'];
         assert.deepEqual((await readFile(path.join(root, 'dmg-commands'), 'utf8')).trim().split('\n'), expected);
         await assert.rejects(readFile(path.join(root, 'build-recorded')), { code: 'ENOENT' });
-        await assert.rejects(readFile(path.join(root, 'dist/HaulBot_4.30.0-beta.2_build2_macos_arm64.dmg.sha256')), { code: 'ENOENT' });
+        await assert.rejects(readFile(path.join(root, 'dist/HaulBot_4.30.4_build2_macos_arm64.dmg.sha256')), { code: 'ENOENT' });
         return;
       }
       assert.equal(result.status, 0, result.stderr);
@@ -98,7 +98,7 @@ for (const failure of ['', 'convert', 'verify']) {
       assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::memory/);
       assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::official_knowledge_base/);
       assert.deepEqual((await readFile(path.join(root, 'dmg-commands'), 'utf8')).trim().split('\n'), ['create', 'convert', 'verify']);
-      const artifact = 'dist/HaulBot_4.30.0-beta.2_build2_macos_arm64.dmg';
+      const artifact = 'dist/HaulBot_4.30.4_build2_macos_arm64.dmg';
       assert.equal(await readFile(path.join(root, artifact), 'utf8'), 'compacted\n');
       const digest = createHash('sha256').update('compacted\n').digest('hex');
       assert.equal(await readFile(path.join(root, `${artifact}.sha256`), 'utf8'), `${digest}  ${artifact}\n`);

@@ -13,7 +13,7 @@ const sourceFixture = async (root) => {
     'dashboard/pnpm-lock.yaml': 'lockfileVersion: 9\n',
     'dashboard/vite.config.ts': 'export default {};\n',
     'dashboard/src/main.js': 'export const value = "first";\nexport const color = import.meta.env.VITE_FIXTURE_COLOR;\n',
-    'astrbot/__init__.py': '__version__ = "4.30.0-beta.2"\n',
+    'astrbot/__init__.py': '__version__ = "4.30.4"\n',
     'astrbot/core/utils/t2i/template/shiki_runtime.iife.js': 'shiki();\n',
   };
   for (const [relative, contents] of Object.entries(files)) {
@@ -28,7 +28,7 @@ test('the build key follows source, lock/config, external assets, environment an
   const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-webui-key-'));
   try {
     const sourceDir = await sourceFixture(root);
-    const options = { sourceDir, coreVersion: '4.30.0-beta.2', environment: { VITE_ASTRBOT_RELEASE_BASE_URL: 'https://example.test/one' }, toolVersions: { node: '24.13.0', pnpm: '10.28.2', platform: 'darwin', arch: 'arm64' } };
+    const options = { sourceDir, coreVersion: '4.30.4', environment: { VITE_ASTRBOT_RELEASE_BASE_URL: 'https://example.test/one' }, toolVersions: { node: '24.13.0', pnpm: '10.28.2', platform: 'darwin', arch: 'arm64' } };
     const key = await webuiBuildCacheKey(options);
     for (const relative of ['dashboard/src/main.js', 'dashboard/pnpm-lock.yaml', 'dashboard/vite.config.ts', 'astrbot/__init__.py', 'astrbot/core/utils/t2i/template/shiki_runtime.iife.js']) {
       const filename = path.join(sourceDir, relative);
@@ -66,8 +66,8 @@ for (const mutation of ['changed', 'missing', 'extra', 'symlink', 'root-symlink'
       await mkdir(path.join(webuiDir, 'assets'), { recursive: true });
       await writeFile(path.join(webuiDir, 'index.html'), '<script src="/assets/app.js"></script>');
       await writeFile(path.join(webuiDir, 'assets/app.js'), 'entry();');
-      await writeFile(path.join(webuiDir, 'assets/version'), 'v4.30.0-beta.2\n');
-      const options = { cachePath: path.join(root, 'cache.json'), key: 'a'.repeat(64), webuiDir, coreVersion: '4.30.0-beta.2' };
+      await writeFile(path.join(webuiDir, 'assets/version'), 'v4.30.4\n');
+      const options = { cachePath: path.join(root, 'cache.json'), key: 'a'.repeat(64), webuiDir, coreVersion: '4.30.4' };
       assert.equal(await reuseWebuiBuild(options), false);
       await recordWebuiBuild(options);
       assert.equal(await reuseWebuiBuild(options), true);
@@ -124,7 +124,7 @@ test('resource preparation skips install/build only for unchanged validated WebU
     }
     const env = { ...process.env, PATH: `${tools}${path.delimiter}${process.env.PATH}`, PNPM_FIXTURE_LOG: log, ASTRBOT_SOURCE_GIT_REF: 'a'.repeat(40), VITE_FIXTURE_COLOR: 'red' };
     const command = `import { prepareWebui } from ${JSON.stringify(new URL('./mode-tasks.mjs', import.meta.url).href)}; await prepareWebui(JSON.parse(process.argv[1]));`;
-    const options = { sourceDir, projectRoot, coreVersion: '4.30.0-beta.2', sourceRepoRef: 'v4.30.0-beta.2', isSourceRepoRefVersionTag: true, isDesktopBridgeExpectationStrict: false };
+    const options = { sourceDir, projectRoot, coreVersion: '4.30.4', sourceRepoRef: 'v4.30.4', isSourceRepoRefVersionTag: true, isDesktopBridgeExpectationStrict: false };
     const prepare = () => spawnSync(process.execPath, ['--input-type=module', '-e', command, JSON.stringify(options)], { env, encoding: 'utf8' });
     const first = prepare();
     assert.equal(first.status, 0, first.stderr);
@@ -144,7 +144,7 @@ test('resource preparation skips install/build only for unchanged validated WebU
     assert.equal(changed.status, 0, changed.stderr);
     assert.equal(await readFile(log, 'utf8'), 'install\nbuild\ninstall\nbuild\ninstall\nbuild\n');
     assert.match(await readFile(path.join(projectRoot, 'resources/webui/assets/app.js'), 'utf8'), /second/);
-    assert.equal(await readFile(path.join(projectRoot, 'resources/webui/assets/version'), 'utf8'), 'v4.30.0-beta.2\n');
+    assert.equal(await readFile(path.join(projectRoot, 'resources/webui/assets/version'), 'utf8'), 'v4.30.4\n');
     await writeFile(path.join(projectRoot, 'resources/webui/extra.js'), 'unattested();');
     const corrupted = prepare();
     assert.notEqual(corrupted.status, 0);

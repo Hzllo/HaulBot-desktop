@@ -12,7 +12,7 @@ for (const scenario of ['success', 'prepare-desktop', 'prepare-core', 'compile-d
     const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-windows-build-'));
     try {
       await mkdir(path.join(root, 'scripts'));
-      await writeFile(path.join(root, 'package.json'), JSON.stringify({ version: '4.30.0-beta.2' }));
+      await writeFile(path.join(root, 'package.json'), JSON.stringify({ version: '4.30.4' }));
       await writeFile(path.join(root, 'scripts/build-windows-x64.ps1'), await readFile('scripts/build-windows-x64.ps1'));
       const harness = `
 param([string]$Root, [string]$Scenario)
@@ -44,7 +44,7 @@ function node {
     $global:Commands.Add(@($args))
     if ($args[0] -eq 'scripts/resolve-build-source.mjs') {
         New-Item -ItemType Directory -Path (Split-Path $args[1]) -Force | Out-Null
-        @{ sourceDir = (Join-Path $Root 'core'); sourceCommit = ('a' * 40); sourceRef = 'master'; sourceRepoUrl = 'https://github.com/Hzllo/AstrBot.git'; coreVersion = '4.30.0-beta.2' } | ConvertTo-Json | Set-Content $args[1]
+        @{ sourceDir = (Join-Path $Root 'core'); sourceCommit = ('a' * 40); sourceRef = 'master'; sourceRepoUrl = 'https://github.com/Hzllo/AstrBot.git'; coreVersion = '4.30.4' } | ConvertTo-Json | Set-Content $args[1]
     }
 }
 function pnpm {
@@ -103,8 +103,8 @@ try {
         assert.equal(archives.length, 2);
         assert.equal(archives[0].at(-1), 'a'.repeat(40));
         assert.equal(archives[1].at(-1), 'b'.repeat(40));
-        assert.equal(await readFile(path.join(root, 'dist/HaulBot_4.30.0-beta.2_build2_windows_x64_setup.exe'), 'utf8'), 'installer');
-        assert.match(await readFile(path.join(root, 'dist/HaulBot_4.30.0-beta.2_build2_windows_x64_setup.exe.sha256'), 'utf8'), /^[0-9a-f]{64}  HaulBot_/);
+        assert.equal(await readFile(path.join(root, 'dist/HaulBot_4.30.4_build2_windows_x64_setup.exe'), 'utf8'), 'installer');
+        assert.match(await readFile(path.join(root, 'dist/HaulBot_4.30.4_build2_windows_x64_setup.exe.sha256'), 'utf8'), /^[0-9a-f]{64}  HaulBot_/);
       } else {
         assert.notEqual(result.status, 0);
         assert.match(result.stderr, scenario === 'command-failure' ? /Command failed: pnpm/ : new RegExp(`${scenario.endsWith('core') ? 'Core' : 'Desktop'} source changed during packaging`));

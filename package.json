@@ -1,6 +1,6 @@
 {
   "name": "astrbot-desktop-tauri",
-  "version": "4.30.0-beta.2",
+  "version": "4.30.4",
   "description": "HaulBot desktop distribution by HAULGO LOGISTICS",
   "private": true,
   "packageManager": "pnpm@10.28.2",

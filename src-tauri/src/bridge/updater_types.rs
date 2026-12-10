@@ -58,10 +58,10 @@ mod tests {
 
     #[test]
     fn check_describes_manual_distribution_without_claiming_a_remote_version() {
-        let result = manual_download_check_result("4.30.0-beta.2");
+        let result = manual_download_check_result("4.30.4");
         let json = serde_json::to_value(result).expect("serialize update result");
         assert_eq!(json["ok"], true);
-        assert_eq!(json["currentVersion"], "4.30.0-beta.2");
+        assert_eq!(json["currentVersion"], "4.30.4");
         assert_eq!(json["latestVersion"], serde_json::Value::Null);
         assert_eq!(json["hasUpdate"], false);
         assert_eq!(json["manualDownloadRequired"], true);
