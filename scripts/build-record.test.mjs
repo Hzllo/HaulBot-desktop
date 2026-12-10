@@ -17,7 +17,7 @@ for (const [platform, extension, signing] of [
       }
       await cp('scripts/build-record.py', path.join(root, 'scripts/build-record.py'));
       await writeFile(path.join(root, 'resources/backend/runtime-manifest.json'), JSON.stringify({
-        python: 'python', sourceCommit: 'a'.repeat(40), coreVersion: '4.30.0-beta.2',
+        python: 'python', sourceCommit: 'a'.repeat(40), coreVersion: '4.30.4',
         officialKnowledgeBase: {
           name: '官方知识库', path: 'app/astrbot/core/knowledge_base/official_documents',
           files: [{ path: 'nested/guide.pdf', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }],
