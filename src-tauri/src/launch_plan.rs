@@ -180,8 +180,8 @@ fn resource_tree_files(root: &Path, relative: &str) -> Result<HashSet<String>, S
         return Ok(HashSet::from([relative.to_string()]));
     }
     let mut files = HashSet::new();
-    for entry in fs::read_dir(&full)
-        .map_err(|error| format!("Cannot list resources {relative}: {error}"))?
+    for entry in
+        fs::read_dir(&full).map_err(|error| format!("Cannot list resources {relative}: {error}"))?
     {
         let entry = entry.map_err(|error| format!("Cannot read resource: {error}"))?;
         let name = entry
@@ -351,7 +351,10 @@ fn validate_embedding_runtime(
             || file.path.contains('\\')
             || !paths.insert(file.path.clone())
         {
-            return Err(format!("Invalid embedding runtime file path: {}", file.path));
+            return Err(format!(
+                "Invalid embedding runtime file path: {}",
+                file.path
+            ));
         }
         let path = resolve_manifest_file(
             backend_dir,
@@ -1298,7 +1301,9 @@ mod tests {
             "files": files,
         })).unwrap();
         validate_embedding_runtime(temp.path(), Some(&runtime)).unwrap();
-        let extra = temp.path().join(format!("{site}/llama_cpp/sitecustomize.py"));
+        let extra = temp
+            .path()
+            .join(format!("{site}/llama_cpp/sitecustomize.py"));
         fs::write(&extra, b"injected").unwrap();
         assert!(validate_embedding_runtime(temp.path(), Some(&runtime))
             .unwrap_err()
