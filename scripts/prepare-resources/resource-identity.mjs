@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { requiredRuntimeRelativePath } from '../backend/runtime-manifest.mjs';
 import { FEISHU_PLUGIN_PATH, validateFeishuRuntime } from '../backend/feishu-runtime.mjs';
-import { MEMORY_WORKER_PATH, validateMemoryRuntime } from '../backend/memory-runtime.mjs';
+import { EMBEDDING_ROOT, validateEmbeddingRuntime } from '../backend/embedding-runtime.mjs';
 import { validateOfficialKnowledgeBase } from '../backend/official-knowledge-base.mjs';
 
 const VERSION_PREFIX_PATTERN = /^v/i;
@@ -311,8 +311,8 @@ export const validateBackendRuntimeIdentity = async ({
   if (manifest.feishuEmployee || existsSync(path.join(backendDir, FEISHU_PLUGIN_PATH, 'worker/main.mjs'))) {
     await validateFeishuRuntime(backendDir, manifest.feishuEmployee);
   }
-  if (manifest.memory || existsSync(path.join(backendDir, MEMORY_WORKER_PATH))) {
-    await validateMemoryRuntime(backendDir, manifest.memory);
+  if (manifest.embedding || existsSync(path.join(backendDir, EMBEDDING_ROOT))) {
+    await validateEmbeddingRuntime(backendDir, manifest.embedding);
   }
   await validateOfficialKnowledgeBase(backendDir, manifest.officialKnowledgeBase);
 

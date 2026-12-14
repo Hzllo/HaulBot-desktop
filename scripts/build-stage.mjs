@@ -1,9 +1,18 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { digest, treeDigest, writeRecord } from './backend/build-cache.mjs';
-import { nativeEnvironmentIdentity } from './backend/memory-native-cache.mjs';
+
+// Native build inputs that can change compiled Python dependencies in the prepared resources.
+const nativeEnvironmentIdentity = (env) => ({
+  flags: Object.fromEntries(Object.entries(env).filter(([name]) => /^(?:CC|CXX|CFLAGS|CPPFLAGS|CXXFLAGS|LDFLAGS|RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|RUSTC|RUSTC_WRAPPER|RUSTC_WORKSPACE_WRAPPER|RUSTUP_TOOLCHAIN|ARCHFLAGS|SDKROOT|MACOSX_DEPLOYMENT_TARGET|LIBRARY_PATH|LD_LIBRARY_PATH|DYLD_LIBRARY_PATH|CPATH|C_INCLUDE_PATH|CPLUS_INCLUDE_PATH|PKG_CONFIG(?:_PATH|_LIBDIR|_SYSROOT_DIR)?)$|^(?:CARGO_(?:PROFILE_|TARGET_|BUILD_)|CMAKE_|PYO3_)/.test(name)).sort(([a], [b]) => a.localeCompare(b))),
+  cargoConfig: ['config', 'config.toml'].map((name) => {
+    const file = path.join(env.CARGO_HOME || path.join(os.homedir(), '.cargo'), name);
+    return { path: name, sha256: fs.existsSync(file) ? digest(fs.readFileSync(file)) : null };
+  }),
+});
 
 export const resourceKey = (root, { env = process.env, run = spawnSync } = {}) => {
   const source = JSON.parse(fs.readFileSync(path.join(root, 'dist/build-source.json'), 'utf8'));

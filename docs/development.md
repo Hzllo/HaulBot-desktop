@@ -76,20 +76,17 @@ DMG 与 Windows NSIS 均使用 zlib；平台运行库和封装结构不同，两
 ### 随包运行资源
 
 飞书数字员工随包使用固定 Node.js 24.13.0 与官方 Lark CLI 1.0.100，构建时验证各平台官方归档校验和。
-归档按固定 SHA-256 缓存在 `runtime/feishu-archives/<sha256>`，可按脚本声明的官方 URL 提前下载并以摘要命名；缓存命中仍校验摘要，缓存损坏即失败。缓存缺失时获取官方归档，验证通过才写入缓存。此目录属于构建缓存，不进入 Git 或发行包；飞书资源准备先于耗时的 OpenViking 原生编译，避免归档下载失败后重复编译。
+归档按固定 SHA-256 缓存在 `runtime/feishu-archives/<sha256>`，可按脚本声明的官方 URL 提前下载并以摘要命名；缓存命中仍校验摘要，缓存损坏即失败。缓存缺失时获取官方归档，验证通过才写入缓存。此目录属于构建缓存，不进入 Git 或发行包。
 依赖只写入复制后的资源目录，worker 当前只使用 Node 内置模块，不运行 npm 安装，也不修改 Core checkout。
 Mac 嵌套签名后刷新二进制摘要，再运行 Rust 资源校验单测与编译；构建记录区分宿主工具链与随包 Node/CLI，并保留来源、许可证、目标架构和最终文件摘要。
 Mac 发行入口固定 `CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none` 和 `CARGO_PROFILE_RELEASE_STRIP=none`，避免 macOS 27 拒绝装载 Rust strip 后的 proc-macro 动态库（LINKEDIT 字符串表未对齐）。
 
-OpenViking 从固定 Core checkout 的 `third_party/openviking` 源码副本构建，保留其 AGPL 许可证和上游来源记录。
-资源准备把源码复制到临时构建目录，创建仅构建时使用的临时 venv，安装固定 CMake/maturin/setuptools 工具后生成本机 Core 与 SDK wheel；完成即删除该环境，不随包复制。Rust 1.93.1 和 C/C++ 编译器由构建机提供，不下载另一份 OpenViking Python 实现或覆盖源码。
-Windows 构建机还需 MinGW g++/make 和 CPython stable-ABI 链接库；Mac 构建机及发行包最低 macOS 14。
-OpenViking 依赖按两平台锁文件写入 `backend/memory/site-packages`，与 Core 依赖隔离；共用随包 CPython，不复制不可搬移的 venv。
-默认 BGE GGUF 权重、macOS/Windows 的 llama-cpp-python 官方 CPU wheel、diskcache wheel 和模型/推理许可证卡片均随源码保存在 `third_party/memory/`，直接纳入 Git 与 Desktop 源码 zip。打包仅从本地读取并校验固定哈希；文件缺失或内容不符立即失败，不联网下载或回退。更新这些资源时按 `scripts/backend/memory-runtime.mjs` 的固定来源预先获取并验证摘要，一并提交资源和版本/摘要变更。
+长期记忆连接 TMS bootstrap 下发的远程服务，打包不再构建或携带本地记忆运行时（OpenViking、记忆 worker、隔离 site-packages）。Mac 构建机及发行包最低 macOS 14。
+知识库使用的本地向量模型 `haulbot_local_embedding` 照常随包：默认 BGE GGUF 权重、macOS/Windows 的 llama-cpp-python 官方 CPU wheel、diskcache wheel 和模型/推理许可证卡片均随源码保存在 `third_party/embedding/`，直接纳入 Git 与 Desktop 源码 zip。打包仅从本地读取并校验固定哈希，把推理库装入随包 CPython、模型与许可证写入 `backend/models`；文件缺失或内容不符立即失败，不联网下载或回退。更新这些资源时按 `scripts/backend/embedding-runtime.mjs` 的固定来源预先获取并验证摘要，一并提交资源和版本/摘要变更。
 这组模型与推理资源的准备无需网络；其他 Core、Python、Node 和 Rust 构建依赖仍按现有包管理流程准备。最终用户无需下载权重或安装编译器。
-模型、隔离依赖、记忆入口源码及推理库均写入 manifest；Mac 嵌套签名后只允许 native 文件摘要变化，再编译绑定最终 manifest 的桌面壳。
-构建记录保存 vendored 源码树摘要、本机构建 wheel 摘要、模型 revision/摘要、依赖和许可证；构建输出不入 Git。
-记忆资源的源构建和离线模型装载是发行门禁，不以模拟构建测试代替真实目标机器验证。
+模型与推理库写入 manifest 的 `embedding`；Mac 嵌套签名后只允许 native 文件摘要变化，再编译绑定最终 manifest 的桌面壳。
+构建记录保存模型 revision/摘要、推理库版本和许可证；构建输出不入 Git。
+离线模型装载是发行门禁，不以模拟构建测试代替真实目标机器验证。
 
 ### 增量构建与阶段验收
 
@@ -99,7 +96,7 @@ macOS 发行入口先检查 Python、Node、pnpm、Rust 和 C/C++ 工具，再�
 才编译桌面壳。
 
 资源复用分层保存于忽略的 `runtime/`：`backend-dependencies/` 缓存解释器与已安装依赖，
-`memory-native/` 只缓存 OpenViking 原生二进制，`webui-build.json` 记录最后一次 WebUI 输入与产物。
+`webui-build.json` 记录最后一次 WebUI 输入与产物。
 缓存键分别覆盖实际依赖、源码、构建策略、平台、ABI 和工具链；业务 Python 从当前固定 Core
 提交重新组包，不从旧 wheel 恢复旧 Python 源码。缓存命中仍检查完整文件集合及内容摘要，损坏
 立即失败。缓存使用独立副本，后续签名不会修改缓存原件。

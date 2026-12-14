@@ -154,7 +154,7 @@
 正式 `prepare:resources` 会按 WebUI -> backend -> 最终 attestation 的顺序运行；`src-tauri/build.rs` 再把最终 manifest 摘要编入可执行文件。`version` 单独模式以及 Rust 的 debug/dev/custom external backend 路径不使用 packaged identity 门禁。
 
 `scripts/build-stage.mjs` 记录发行阶段耗时并验证资源 checkpoint；`build-preflight.mjs` 提前检查
-工具。`backend/build-cache.mjs` 管理依赖副本，`memory-native-cache.mjs` 管理原生缓存，
+工具。`backend/build-cache.mjs` 管理依赖副本，
 `prepare-resources/webui-build-cache.mjs` 记录 WebUI 输入。`ci/find-macho.mjs` 单进程识别待签名文件，
 `ci/verify-packaged-core.py` 负责包内 Python 验收。流程及缓存重置规则统一见开发指南。
 
@@ -173,14 +173,13 @@
 - `archive/refactor/`
   - 历史重构计划、设计稿与阶段性归档。
 
-长期记忆打包的维护入口：
+本地向量模型与官方知识库打包的维护入口（长期记忆走远程服务，不随包）：
 
-- `scripts/backend/memory-runtime.mjs`：vendored OpenViking 源构建、隔离依赖、共享模型准备与资源摘要。
+- `scripts/backend/embedding-runtime.mjs`：本地向量模型、推理库安装与资源摘要。
 - `scripts/backend/official-knowledge-base.mjs`：递归读取固定 Core 源文档目录，与包内文档比对并生成、验证 `officialKnowledgeBase` 清单；资源检查和 CI 冒烟共用此入口，Rust 启动边界在 `launch_plan.rs` 校验同一字段。
-- `third_party/memory/`：纳入源码的默认 BGE GGUF、双平台 llama-cpp-python CPU wheel、diskcache wheel 与许可证卡片，打包只读本地并校验固定摘要。
-- `scripts/backend/memory-requirements-*.txt`：两目标平台固定 Python 依赖版本；`memory-build-constraints.txt` 约束构建机隔离工具。
-- `scripts/backend/finalize-memory-runtime.mjs`：Mac 嵌套签名后的摘要定稿。
-- `scripts/backend/tools/validate_memory_runtime.py`：包内 native 核心与离线 GGUF 装载验证。
+- `third_party/embedding/`：纳入源码的默认 BGE GGUF、双平台 llama-cpp-python CPU wheel、diskcache wheel 与许可证卡片，打包只读本地并校验固定摘要。
+- `scripts/backend/finalize-embedding-runtime.mjs`：Mac 嵌套签名后的摘要定稿。
+- `scripts/backend/tools/validate_embedding_runtime.py`：离线 GGUF 装载验证。
 
 ## 5. 新增代码落位规则
 

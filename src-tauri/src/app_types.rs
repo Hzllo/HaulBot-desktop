@@ -37,7 +37,7 @@ pub(crate) struct RuntimeManifest {
     pub(crate) core_version: Option<String>,
     pub(crate) webui: Option<RuntimeWebuiAttestation>,
     pub(crate) feishu_employee: Option<RuntimeFeishuEmployee>,
-    pub(crate) memory: Option<RuntimeMemory>,
+    pub(crate) embedding: Option<RuntimeEmbedding>,
     pub(crate) official_knowledge_base: RuntimeOfficialKnowledgeBase,
 }
 
@@ -49,24 +49,15 @@ pub(crate) struct RuntimeOfficialKnowledgeBase {
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct RuntimeMemory {
+pub(crate) struct RuntimeEmbedding {
     pub(crate) platform: String,
-    pub(crate) source: RuntimeMemorySource,
-    pub(crate) openviking: RuntimeFeishuComponent,
-    pub(crate) embedding: RuntimeMemoryEmbedding,
-    pub(crate) inference: RuntimeMemoryInference,
+    pub(crate) model: RuntimeEmbeddingModel,
+    pub(crate) inference: RuntimeEmbeddingInference,
     pub(crate) files: Vec<RuntimeWebuiEntryDigest>,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct RuntimeMemorySource {
-    pub(crate) upstream_commit: String,
-    pub(crate) tree_sha256: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub(crate) struct RuntimeMemoryEmbedding {
+pub(crate) struct RuntimeEmbeddingModel {
     pub(crate) name: String,
     pub(crate) path: String,
     pub(crate) dimension: u32,
@@ -74,7 +65,7 @@ pub(crate) struct RuntimeMemoryEmbedding {
 }
 
 #[derive(Debug, Deserialize)]
-pub(crate) struct RuntimeMemoryInference {
+pub(crate) struct RuntimeEmbeddingInference {
     pub(crate) version: String,
     pub(crate) roots: Vec<String>,
 }

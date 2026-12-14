@@ -121,17 +121,17 @@ Rust 启动检查这些文件的路径归属及摘要，拒绝缺失、篡改或
 Windows 安装清理也覆盖安装根内的 Node/CLI；worker 的 stdin EOF 和插件终止协议负责在 Core 关闭时结束私有进程。
 完整构建在资源准备后运行对应 Rust 校验单测与 rustfmt，再生成安装包。
 
-长期记忆资源由 `scripts/backend/memory-runtime.mjs` 从同一 Core 提交内的 `third_party/openviking` 本机构建。
-默认 GGUF、目标平台推理 wheel 和许可证卡片来自 Desktop 源码的 `third_party/memory/`，构建时校验固定摘要，不通过网络补齐。
-隔离的 Python 依赖位于 `backend/memory/site-packages`；共享 GGUF 位于 `backend/models`，llama-cpp-python 安装在 Core 随包 CPython 中。
-manifest 的 `memory` 记录来源、平台、模型和逐文件摘要；Node 资源检查与 Rust 启动检查均验证路径归属、native 必需组件和内容摘要，拒绝未登记文件。
+本地向量模型资源由 `scripts/backend/embedding-runtime.mjs` 准备，供 Core 的 `haulbot_local_embedding`（知识库）使用。
+默认 GGUF、目标平台推理 wheel 和许可证卡片来自 Desktop 源码的 `third_party/embedding/`，构建时校验固定摘要，不通过网络补齐。
+GGUF 与许可证位于 `backend/models`，llama-cpp-python 与 diskcache 安装在 Core 随包 CPython 中。
+manifest 的 `embedding` 记录平台、模型、推理库和逐文件摘要；Node 资源检查与 Rust 启动检查均验证路径归属和内容摘要，拒绝未登记文件。
 签名后定稿只允许 native 库字节变化，拒绝同期修改模型或 Python 源码；最终 manifest 仍与桌面可执行文件绑定。
 
 官方知识库文档来自同一 Core 提交内的 `astrbot/core/knowledge_base/official_documents/`，复制到 `backend/app/` 下的同名目录。`official-knowledge-base.mjs` 对照源目录生成必需的 `officialKnowledgeBase` 清单，记录名称、包内根目录以及相对该目录的文件路径和 SHA-256。
 文档递归枚举且不限制扩展名；Node 资源检查、CI 冒烟与 `launch_plan.rs` 拒绝漏文件、额外文件、摘要变化、非法路径和文档目录链上的符号链接。构建记录保留完整清单，清单继续由桌面可执行文件的 manifest 摘要绑定。
 
-Core 的记忆模块管理 OpenViking 启停及父进程失联清理；Rust 继续只托管一个 Core Child，不解析业务模型配置。
-关闭长期记忆不关闭知识库共享的向量模型。用户记忆和队列存放于 `~/.haulbot`；包内模型与代码只读，运行时禁写 pyc。
+长期记忆由 Core 直接连接 TMS bootstrap 下发的远程记忆服务，安装包不带本地记忆运行时，Desktop 也不为记忆设置目录或环境变量。
+Rust 继续只托管一个 Core Child，不解析业务模型配置。包内模型与代码只读，运行时禁写 pyc。
 
 ### 4.2 启动流程
 

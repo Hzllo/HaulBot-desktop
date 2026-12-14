@@ -53,14 +53,11 @@ if employee := manifest.get("feishuEmployee"):
         for name in ("node", "cli")
     }
     record["workerSource"] = employee["source"]
-if memory := manifest.get("memory"):
-    record["memoryRuntime"] = {
-        "platform": memory["platform"],
-        "minimumMacOS": memory["minimumMacOS"],
-        "source": memory["source"],
-        "openviking": memory["openviking"],
-        "embedding": memory["embedding"],
-        "inference": memory["inference"],
+if embedding := manifest.get("embedding"):
+    record["embeddingRuntime"] = {
+        "platform": embedding["platform"],
+        "model": embedding["model"],
+        "inference": embedding["inference"],
     }
 timings = artifact.parent / "build-timings.jsonl"
 if timings.is_file():

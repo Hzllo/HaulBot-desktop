@@ -22,7 +22,7 @@ import { isWindowsArm64BundledRuntime } from './runtime-arch-utils.mjs';
 import { generateRuntimeCoreLock } from './runtime-core-lock.mjs';
 import { createRuntimeManifest } from './runtime-manifest.mjs';
 import { prepareFeishuRuntime } from './feishu-runtime.mjs';
-import { prepareMemoryRuntime } from './memory-runtime.mjs';
+import { prepareEmbeddingRuntime } from './embedding-runtime.mjs';
 import { prepareOfficialKnowledgeBase } from './official-knowledge-base.mjs';
 import { digest, prepareDependencyRuntime } from './build-cache.mjs';
 
@@ -59,7 +59,6 @@ const requiredSourceEntries = [
   'FIRST_NOTICE.ja-JP.md',
   'FIRST_NOTICE.ru-RU.md',
   'samples/stt_health_check.wav',
-  'third_party/openviking',
 ];
 const optionalSourceEntries = ['changelogs'];
 
@@ -484,7 +483,7 @@ const readCoreVersion = (resolvedSourceDir) => {
   return match[1];
 };
 
-const writeRuntimeManifest = (runtimePython, resolvedSourceDir, feishuEmployee, memory, officialKnowledgeBase) => {
+const writeRuntimeManifest = (runtimePython, resolvedSourceDir, feishuEmployee, embedding, officialKnowledgeBase) => {
   const coreVersion = readCoreVersion(resolvedSourceDir);
   const manifest = createRuntimeManifest({
     python: runtimePython.relative,
@@ -496,7 +495,7 @@ const writeRuntimeManifest = (runtimePython, resolvedSourceDir, feishuEmployee, 
     sourceCommit,
   });
   if (feishuEmployee) manifest.feishuEmployee = feishuEmployee;
-  manifest.memory = memory;
+  manifest.embedding = embedding;
   manifest.officialKnowledgeBase = officialKnowledgeBase;
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 };
@@ -758,7 +757,7 @@ const main = async () => {
   runtimePython = resolveRuntimePython({ runtimeRoot: runtimeDir, outputDir });
   validateDiscordPackage(runtimePython);
   const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir, python: runtimePython.absolute });
-  const memory = await prepareMemoryRuntime({ backendDir: outputDir, python: runtimePython.absolute });
+  const embedding = await prepareEmbeddingRuntime({ backendDir: outputDir, python: runtimePython.absolute });
   generateRuntimeCoreLock({
     runtimePython,
     outputPath: runtimeCoreLockPath,
@@ -766,7 +765,7 @@ const main = async () => {
   pruneLinuxTkinterRuntime(runtimeDir);
   patchLinuxRuntimeRpaths(runtimeDir);
   writeLauncherScript();
-  writeRuntimeManifest(runtimePython, resolvedSourceDir, feishuEmployee, memory, officialKnowledgeBase);
+  writeRuntimeManifest(runtimePython, resolvedSourceDir, feishuEmployee, embedding, officialKnowledgeBase);
 
   console.log(`Prepared CPython backend runtime in ${outputDir}`);
   console.log(`Runtime source: ${runtimeSourceReal}`);

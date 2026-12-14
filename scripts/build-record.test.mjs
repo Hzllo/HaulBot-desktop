@@ -22,7 +22,7 @@ for (const [platform, extension, signing] of [
           name: '官方知识库', path: 'app/astrbot/core/knowledge_base/official_documents',
           files: [{ path: 'nested/guide.pdf', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }],
         },
-        memory: { platform: 'darwin-arm64', minimumMacOS: '14.0', source: { upstreamCommit: '1'.repeat(40), treeSha256: '2'.repeat(64), build: 'native-from-vendored-source' }, openviking: { version: '0.5.7' }, embedding: { name: 'bge-small-zh-v1.5-f16', dimension: 512 }, inference: { version: '0.3.19' } },
+        embedding: { platform: 'darwin-arm64', model: { name: 'bge-small-zh-v1.5-f16', dimension: 512 }, inference: { version: '0.3.19' } },
         feishuEmployee: {
           platform: platform === 'Darwin' ? 'darwin-arm64' : 'win32-x64',
           source: { url: 'https://example.com/worker', commit: 'c'.repeat(40) },
@@ -67,9 +67,9 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         name: '官方知识库', path: 'app/astrbot/core/knowledge_base/official_documents',
         files: [{ path: 'nested/guide.pdf', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }],
       });
-      assert.equal(record.memoryRuntime.source.build, 'native-from-vendored-source');
-      assert.equal(record.memoryRuntime.embedding.dimension, 512);
-      assert.equal(record.memoryRuntime.openviking.version, '0.5.7');
+      assert.equal(record.embeddingRuntime.model.dimension, 512);
+      assert.equal(record.embeddingRuntime.inference.version, '0.3.19');
+      assert.equal(record.memoryRuntime, undefined);
       assert.equal(record.sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
       assert.equal(record.coreCommit, 'a'.repeat(40));
       assert.equal(record.desktopCommit, 'b'.repeat(40));

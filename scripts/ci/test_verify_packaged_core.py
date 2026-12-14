@@ -36,8 +36,6 @@ class PackagedCoreTests(unittest.TestCase):
                     "python/bin/python3",
                     "python/bin/python",
                     "app/astrbot/__init__.py",
-                    "memory/site-packages/openviking/__init__.py",
-                    "memory/site-packages/openviking_cli/__init__.py",
                 ],
             ),
             (self.source, ["tests/unit/test_fixture.py"]),
@@ -211,7 +209,7 @@ class PackagedCoreTests(unittest.TestCase):
             "OPENAI_API_KEY": "fixture-secret",
             "SSLKEYLOGFILE": "fixture-key-log",
             "ASTRBOT_ROOT": "existing-data",
-            "HAULBOT_MEMORY_TEST_RUNTIME": "external-memory",
+            "HAULBOT_EMBEDDING_MODEL_PATH": "external-model",
         }
         environment = verify.clean_environment(
             self.backend, self.root / "isolated", inherited
@@ -237,7 +235,8 @@ class PackagedCoreTests(unittest.TestCase):
         self.assertEqual(environment["PYTEST_DISABLE_PLUGIN_AUTOLOAD"], "1")
         self.assertEqual(environment["ASTRBOT_DISABLE_METRICS"], "1")
         self.assertEqual(
-            environment["HAULBOT_MEMORY_TEST_RUNTIME"], str(self.backend / "memory")
+            environment["HAULBOT_EMBEDDING_MODEL_PATH"],
+            str(self.backend / "models/bge-small-zh-v1.5-f16.gguf"),
         )
 
     def test_external_site_packages_exposes_only_test_dependencies(self):
@@ -273,21 +272,21 @@ class PackagedCoreTests(unittest.TestCase):
 
     def test_origins_check_all_owned_packages_and_native_extensions(self):
         native = (
-            self.backend / "memory/site-packages/openviking/lib/ragfs_python.abi3.so"
+            self.backend / "python/lib/python3.12/site-packages/llama_cpp/lib/x.abi3.so"
         )
         modules = {
             "astrbot": SimpleNamespace(
                 __file__=str(self.backend / "app/astrbot/__init__.py")
             ),
-            "openviking.storage.fake": SimpleNamespace(
-                __file__=str(self.backend / "memory/site-packages/openviking/fake.py")
+            "astrbot.core.fake": SimpleNamespace(
+                __file__=str(self.backend / "app/astrbot/core/fake.py")
             ),
-            "ragfs_python": SimpleNamespace(__file__=str(native)),
+            "native_fixture": SimpleNamespace(__file__=str(native)),
             "unrelated": SimpleNamespace(__file__=str(self.root / "unrelated.py")),
         }
         with mock.patch.dict(verify.sys.modules, modules, clear=True):
             self.assertEqual(verify.verify_origins(self.backend), (2, 1))
-            for name in ("astrbot", "openviking.storage.fake", "ragfs_python"):
+            for name in ("astrbot", "astrbot.core.fake", "native_fixture"):
                 original = modules[name].__file__
                 modules[name].__file__ = str(self.root / "backend-outside/module.so")
                 with (
@@ -302,11 +301,11 @@ class PackagedCoreTests(unittest.TestCase):
     def test_namespace_package_paths_cannot_hide_external_origins(self):
         module = SimpleNamespace(
             __path__=[
-                str(self.backend / "memory/site-packages/openviking"),
+                str(self.backend / "app/astrbot"),
                 str(self.source),
             ]
         )
-        with mock.patch.dict(verify.sys.modules, {"openviking": module}, clear=True):
+        with mock.patch.dict(verify.sys.modules, {"astrbot": module}, clear=True):
             with self.assertRaises(verify.VerificationError):
                 verify.verify_origins(self.backend)
 

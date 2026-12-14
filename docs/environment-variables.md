@@ -53,9 +53,6 @@
 | `ASTRBOT_DESKTOP_TARGET_ARCH` | 显式指定资源准备阶段要打包的桌面目标架构 | 默认空；未设置时回退到当前 Node 进程架构，CI 建议显式传 `amd64` 或 `arm64` |
 | `ASTRBOT_DESKTOP_WINDOWS_ARM_BACKEND_ARCH` | Windows ARM64 构建时覆盖 bundled backend Python 架构 | 默认空；在 Windows ARM64 上默认为 `amd64`，可显式设为 `amd64`/`x64` 或 `arm64`/`aarch64` |
 
-OpenViking 构建子进程的 `OV_PREBUILT_NATIVE_DIR` 由资源脚本内部设置，仅指向已验证输入键与文件
-摘要的原生缓存副本。它不属于桌面运行配置，也不要求用户设置；无匹配缓存时按源码编译。
-
 ## 3. 桌面进程写入给后端子进程
 
 | 变量 | 用途 | 默认值/行为 |
@@ -65,9 +62,8 @@ OpenViking 构建子进程的 `OV_PREBUILT_NATIVE_DIR` 由资源脚本内部设�
 | `ASTRBOT_DESKTOP_PLUGIN_UI_EXTENSIONS` | 标记 Desktop 支持逐个授权的插件界面扩展 | 桌面端启动托管后端时写入 `1`（包括开发态与打包态）；插件应据此检测能力，协议见 `docs/plugin-ui-extensions.md` |
 | `ASTRBOT_INSTALLATION_SOURCE` | 标记 AstrBot 匿名指标中的安装来源 | 打包态启动后端时写入 `desktop` |
 | `ASTRBOT_BACKEND_STARTUP_HEARTBEAT_PATH` | 桌面端写给后端启动器的 heartbeat 文件路径 | 打包态默认写到 `ASTRBOT_ROOT/data/backend-startup-heartbeat.json` |
-| `HAULBOT_MEMORY_RUNTIME_DIR` | Core 托管的隔离 OpenViking 依赖目录 | 包内启动器固定为实际 backend 资源根下的 `memory`，覆盖继承值 |
-| `HAULBOT_EMBEDDING_MODEL_PATH` | Core 唯一共享本地 embedding 的 GGUF 路径 | 包内启动器固定为实际 backend 资源根下的 `models/bge-small-zh-v1.5-f16.gguf`，覆盖继承值 |
-| `PYTHONDONTWRITEBYTECODE` | 禁止运行时向已校验资源写入 pyc | 包内启动器写入 `1` 并设置 `sys.dont_write_bytecode`；隔离 worker 自己也禁写 |
+| `HAULBOT_EMBEDDING_MODEL_PATH` | Core 内置本地向量模型 `haulbot_local_embedding` 的 GGUF 路径 | 包内启动器固定为实际 backend 资源根下的 `models/bge-small-zh-v1.5-f16.gguf`，覆盖继承值 |
+| `PYTHONDONTWRITEBYTECODE` | 禁止运行时向已校验资源写入 pyc | 包内启动器写入 `1` 并设置 `sys.dont_write_bytecode` |
 
 ### Windows 内置后端的 SSL 密钥日志隔离
 

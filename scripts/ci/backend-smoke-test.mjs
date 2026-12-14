@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { FEISHU_PLUGIN_PATH, validateFeishuRuntime } from '../backend/feishu-runtime.mjs';
-import { MEMORY_WORKER_PATH, validateMemoryRuntime } from '../backend/memory-runtime.mjs';
+import { EMBEDDING_ROOT, validateEmbeddingRuntime } from '../backend/embedding-runtime.mjs';
 import { validateOfficialKnowledgeBase } from '../backend/official-knowledge-base.mjs';
 
 const defaultBackendDir = path.resolve('resources', 'backend');
@@ -558,8 +558,8 @@ const main = async (options, runtime = createMainRuntime()) => {
   if (manifest.feishuEmployee || runtime.fs.existsSync(path.join(backendDir, FEISHU_PLUGIN_PATH, 'worker/main.mjs'))) {
     await validateFeishuRuntime(backendDir, manifest.feishuEmployee);
   }
-  if (manifest.memory || runtime.fs.existsSync(path.join(backendDir, MEMORY_WORKER_PATH))) {
-    await validateMemoryRuntime(backendDir, manifest.memory);
+  if (manifest.embedding || runtime.fs.existsSync(path.join(backendDir, EMBEDDING_ROOT))) {
+    await validateEmbeddingRuntime(backendDir, manifest.embedding);
   }
   await validateOfficialKnowledgeBase(backendDir, manifest.officialKnowledgeBase);
   const expectedIdentity = parseRuntimeIdentityManifest(manifest, manifestPath);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run pinned Core tests with packaged CPython, Core and native OpenViking."""
+"""Run pinned Core tests with the packaged CPython and Core."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ ENVIRONMENT_KEYS = {
     "LC_ALL",
     "LC_CTYPE",
 }
-MODULE_ROOTS = ("astrbot", "openviking", "openviking_cli")
+MODULE_ROOTS = ("astrbot",)
 
 
 class VerificationError(RuntimeError):
@@ -111,8 +111,6 @@ def clean_environment(
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONUTF8": "1",
-            "HAULBOT_MEMORY_TEST_RUNTIME": str(backend / "memory"),
-            "HAULBOT_MEMORY_RUNTIME_DIR": str(backend / "memory"),
             "HAULBOT_EMBEDDING_MODEL_PATH": str(
                 backend / "models/bge-small-zh-v1.5-f16.gguf"
             ),
@@ -134,12 +132,7 @@ def preflight(args: argparse.Namespace) -> tuple[Path, list[str]]:
     python = relative_file(args.backend, manifest.get("python", ""))
     if not python.is_relative_to(args.backend / "python"):
         raise VerificationError("Runtime interpreter must belong to backend/python")
-    for package in (
-        "app/astrbot/__init__.py",
-        "memory/site-packages/openviking/__init__.py",
-        "memory/site-packages/openviking_cli/__init__.py",
-    ):
-        relative_file(args.backend, package)
+    relative_file(args.backend, "app/astrbot/__init__.py")
     for package in ("pytest", "pytest_asyncio"):
         if not (args.test_site_packages / package / "__init__.py").is_file():
             raise VerificationError(
@@ -206,11 +199,9 @@ class TestDependencyFinder:
         return ()
 
 
-def verify_origins(backend: Path, extra_modules=()) -> tuple[int, int]:
+def verify_origins(backend: Path) -> tuple[int, int]:
     verified = native = 0
-    modules = dict(sys.modules)
-    modules.update((module.__name__, module) for module in extra_modules)
-    for name, module in modules.items():
+    for name, module in dict(sys.modules).items():
         filename = getattr(module, "__file__", None)
         is_native = bool(
             filename
@@ -223,12 +214,7 @@ def verify_origins(backend: Path, extra_modules=()) -> tuple[int, int]:
         if not (is_owned or is_native):
             continue
         paths = ([filename] if filename else []) + list(getattr(module, "__path__", []))
-        allowed = (
-            backend
-            / ("app" if name.split(".", 1)[0] == "astrbot" else "memory/site-packages")
-            if is_owned
-            else backend
-        )
+        allowed = backend / "app" if is_owned else backend
         if not paths or any(
             not Path(path).resolve().is_relative_to(allowed) for path in paths
         ):
@@ -284,7 +270,6 @@ def run_tests(args, tests: list[str], started: float) -> int:
             sys.dont_write_bytecode = True
             sys.path[:] = [
                 str(args.backend / "app"),
-                str(args.backend / "memory/site-packages"),
                 *[
                     path
                     for path in sys.path
@@ -295,17 +280,7 @@ def run_tests(args, tests: list[str], started: float) -> int:
             sys.meta_path.append(TestDependencyFinder(args.test_site_packages))
             for name in MODULE_ROOTS:
                 importlib.import_module(name)
-            engine = importlib.import_module("openviking.storage.vectordb.engine")
-            rust = importlib.import_module("openviking.pyagfs")._load_rust_module()
-            native_backend = getattr(engine, "_BACKEND", None)
-            if native_backend is None or not all(
-                isinstance(module.__loader__, importlib.machinery.ExtensionFileLoader)
-                for module in (rust, native_backend)
-            ):
-                raise VerificationError(
-                    "Packaged native OpenViking bindings must be available"
-                )
-            verified, native = verify_origins(args.backend, (rust, native_backend))
+            verified, native = verify_origins(args.backend)
             import pytest
 
             importlib.import_module("pytest_asyncio")
@@ -343,7 +318,7 @@ def run_tests(args, tests: list[str], started: float) -> int:
                 )
             )
             stage = "origins"
-            verified, native = verify_origins(args.backend, (rust, native_backend))
+            verified, native = verify_origins(args.backend)
             stage = "complete"
     except Exception as exc:
         exit_code = 1
