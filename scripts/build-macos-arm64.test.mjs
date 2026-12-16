@@ -18,7 +18,7 @@ test('packaging refuses Desktop files rewritten by resource preparation', async 
       sw_vers: '#!/bin/sh\necho 14.0\n',
       uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
       git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; -C*) exit 0 ;; *status*) if [ -f changed ]; then echo " M src-tauri/Cargo.toml"; fi ;; esac\n',
-      node: '#!/bin/sh\ncase "$*" in *resolve-build-source*) exit 0 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *) echo 4.30.4 ;; esac\n',
+      node: '#!/bin/sh\ncase "$*" in *resolve-build-source*) exit 0 ;; *buildEnvironment*) echo prod ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *) echo 4.30.4 ;; esac\n',
       python: '#!/bin/sh\necho 4.30.4\n',
       pnpm: '#!/bin/sh\ntouch changed\n',
     };
@@ -38,8 +38,8 @@ test('packaging refuses Desktop files rewritten by resource preparation', async 
   }
 });
 
-for (const failure of ['', 'convert', 'verify']) {
-  test(failure ? `macOS stops packaging when DMG ${failure} fails` : 'macOS finalizes signed resources and compacts the DMG before recording its checksum', async () => {
+for (const [failure, buildEnvironment] of [['', 'prod'], ['', 'test'], ['convert', 'prod'], ['verify', 'prod']]) {
+  test(failure ? `macOS stops packaging when DMG ${failure} fails` : `macOS ${buildEnvironment} finalizes signed resources and compacts the DMG before recording its checksum`, async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-signing-order-'));
     try {
       await mkdir(path.join(root, 'scripts/ci'), { recursive: true });
@@ -50,8 +50,8 @@ for (const failure of ['', 'convert', 'verify']) {
       const commands = {
         sw_vers: '#!/bin/sh\necho 14.0\n',
         uname: '#!/bin/sh\nif [ "$1" = "-s" ]; then echo Darwin; else echo arm64; fi\n',
-        git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; esac\n',
-        node: '#!/bin/sh\ncase "$*" in *build-preflight*) test "$ASTRBOT_DESKTOP_TARGET_ARCH" = arm64 || exit 12 ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch feishu-finalized ;; *finalize-embedding*) test -f signed -a -f feishu-finalized || exit 8; touch finalized ;; *) echo 4.30.4 ;; esac\n',
+        git: '#!/bin/sh\ncase "$*" in *rev-parse*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *archive*) echo "$*" >> source-archives ;; esac\n',
+        node: '#!/bin/sh\ncase "$*" in *build-preflight*) test "$ASTRBOT_DESKTOP_TARGET_ARCH" = arm64 || exit 12 ;; *buildEnvironment*) echo "$HAULBOT_BUILD_ENV" ;; *sourceDir*) echo /frozen-core ;; *sourceCommit*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;; *finalize-feishu*) test -f signed || exit 8; touch feishu-finalized ;; *finalize-embedding*) test -f signed -a -f feishu-finalized || exit 8; touch finalized ;; *) echo 4.30.4 ;; esac\n',
         cargo: '#!/bin/sh\ntest -f finalized || exit 9\necho "$*" >> cargo-commands\n',
         pnpm: '#!/bin/sh\nif [ "$1" = exec ]; then test -f finalized || exit 10; mkdir -p src-tauri/target/aarch64-apple-darwin/release/bundle/macos/HaulBot.app; fi\n',
         codesign: '#!/bin/sh\nexit 0\n',
@@ -82,7 +82,7 @@ for (const failure of ['', 'convert', 'verify']) {
         await chmod(file, 0o755);
       }
       const result = spawnSync('bash', [path.join(root, 'scripts/build-macos-arm64.sh')], {
-        env: { ...process.env, HDIUTIL_FAIL: failure, ASTRBOT_DESKTOP_TARGET_ARCH: 'x64', PYTHON: path.join(root, 'bin/python'), PATH: path.join(root, 'bin') + ':' + process.env.PATH },
+        env: { ...process.env, HAULBOT_BUILD_ENV: buildEnvironment, HDIUTIL_FAIL: failure, ASTRBOT_DESKTOP_TARGET_ARCH: 'x64', PYTHON: path.join(root, 'bin/python'), PATH: path.join(root, 'bin') + ':' + process.env.PATH },
         encoding: 'utf8',
       });
       if (failure) {
@@ -98,7 +98,11 @@ for (const failure of ['', 'convert', 'verify']) {
       assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::embedding/);
       assert.match(await readFile(path.join(root, 'cargo-commands'), 'utf8'), /test .*--locked launch_plan::tests::official_knowledge_base/);
       assert.deepEqual((await readFile(path.join(root, 'dmg-commands'), 'utf8')).trim().split('\n'), ['create', 'convert', 'verify']);
-      const artifact = 'dist/HaulBot_4.30.4_build2_macos_arm64.dmg';
+      const suffix = buildEnvironment === 'test' ? '_test' : '';
+      const archives = await readFile(path.join(root, 'source-archives'), 'utf8');
+      assert.ok(archives.includes(`dist/HaulBot-core-source${suffix}.zip`));
+      assert.ok(archives.includes(`dist/HaulBot-desktop-source${suffix}.zip`));
+      const artifact = `dist/HaulBot_4.30.4_build2${suffix}_macos_arm64.dmg`;
       assert.equal(await readFile(path.join(root, artifact), 'utf8'), 'compacted\n');
       const digest = createHash('sha256').update('compacted\n').digest('hex');
       assert.equal(await readFile(path.join(root, `${artifact}.sha256`), 'utf8'), `${digest}  ${artifact}\n`);

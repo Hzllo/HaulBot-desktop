@@ -20,6 +20,8 @@ Use an Apple Silicon Mac, Command Line Tools, Python 3.12, Node 24.13.0, pnpm 10
 
 On x64 Windows with PowerShell 7, run pnpm run build:windows-x64.
 
+Installers default to production. Select `test` with `HAULBOT_BUILD_ENV` locally or the Actions `build_env` input and provide both test URL secrets; see [environment selection](docs/development.md#test--prod-安装包).
+
 By default, builds fetch Hzllo/AstrBot master into vendor/AstrBot and freeze its commit before preparing Core and WebUI. Set ASTRBOT_SOURCE_GIT_REF for a tag or exact commit, or explicitly set ASTRBOT_SOURCE_DIR to use a clean local checkout. No adjacent local repository is required. Desktop/Core/WebUI use the same compatibility version; sync and commit version files before packaging a different Core version. See [development](docs/development.md#构建与源码选择).
 
 The default BGE GGUF model, both platform inference wheels and their license cards are checked into [third_party/embedding](third_party/embedding/). Packaging reads these files locally and verifies their pinned SHA-256; missing or changed files fail the build. Other build dependencies still use their existing package managers.

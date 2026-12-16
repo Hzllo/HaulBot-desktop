@@ -31,6 +31,9 @@ export ASTRBOT_SOURCE_DIR="$(node -p 'require("./dist/build-source.json").source
 core_commit="$(node -p 'require("./dist/build-source.json").sourceCommit')"
 export ASTRBOT_SOURCE_GIT_REF="$core_commit"
 export ASTRBOT_DESKTOP_VERSION="$(node -p 'require("./dist/build-source.json").coreVersion')"
+export HAULBOT_BUILD_ENV="$(node -p 'require("./dist/build-source.json").buildEnvironment')"
+environment_suffix=''
+if [ "$HAULBOT_BUILD_ENV" = test ]; then environment_suffix='_test'; fi
 export ASTRBOT_DISABLE_METRICS=1
 if [ "$(node -p 'require("./package.json").version')" != "$ASTRBOT_DESKTOP_VERSION" ]; then
   echo 'Sync Desktop version with the selected Core and commit before packaging.' >&2
@@ -85,14 +88,14 @@ staging="$(mktemp -d "${TMPDIR:-/tmp}/haulbot-dmg.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 stage stage-application ditto "$app" "$staging/HaulBot.app"
 ln -s /Applications "$staging/Applications"
-artifact="dist/HaulBot_${ASTRBOT_DESKTOP_VERSION}_build2_macos_arm64.dmg"
+artifact="dist/HaulBot_${ASTRBOT_DESKTOP_VERSION}_build2${environment_suffix}_macos_arm64.dmg"
 stage create-dmg hdiutil create -volname HaulBot -srcfolder "$staging" -ov -format UDZO "$artifact"
 stage compact-dmg hdiutil convert "$artifact" -format UDZO -tasks 1 -o "$staging/HaulBot.dmg"
 stage verify-dmg hdiutil verify "$staging/HaulBot.dmg"
 mv "$staging/HaulBot.dmg" "$artifact"
 shasum -a 256 "$artifact" > "$artifact.sha256"
-stage archive-core git -C "$ASTRBOT_SOURCE_DIR" archive --format=zip --prefix=HaulBot-core/ -o "$PWD/dist/HaulBot-core-source.zip" "$core_commit"
-stage archive-desktop git archive --format=zip --prefix=HaulBot-desktop/ -o "$PWD/dist/HaulBot-desktop-source.zip" "$desktop_commit"
+stage archive-core git -C "$ASTRBOT_SOURCE_DIR" archive --format=zip --prefix=HaulBot-core/ -o "$PWD/dist/HaulBot-core-source${environment_suffix}.zip" "$core_commit"
+stage archive-desktop git archive --format=zip --prefix=HaulBot-desktop/ -o "$PWD/dist/HaulBot-desktop-source${environment_suffix}.zip" "$desktop_commit"
 node scripts/build-stage.mjs summarize
 stage build-record "$python_bin" scripts/build-record.py "$artifact"
 node scripts/build-stage.mjs summarize

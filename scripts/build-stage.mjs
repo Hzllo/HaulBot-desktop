@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { digest, treeDigest, writeRecord } from './backend/build-cache.mjs';
+import { resolveBuildEnvironment } from './build-environment.mjs';
 
 // Native build inputs that can change compiled Python dependencies in the prepared resources.
 const nativeEnvironmentIdentity = (env) => ({
@@ -26,6 +27,7 @@ export const resourceKey = (root, { env = process.env, run = spawnSync } = {}) =
   ).sort();
   return digest(JSON.stringify({
     core: source.sourceCommit, desktop: desktop.stdout.trim(),
+    buildEnvironment: resolveBuildEnvironment(env),
     platform: process.platform, arch: process.arch, node: process.version, environment,
     native: nativeEnvironmentIdentity(env),
     tools: JSON.parse(fs.readFileSync(path.join(root, 'dist/build-tools.json'), 'utf8')),

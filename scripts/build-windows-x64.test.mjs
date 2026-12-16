@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 const hasPowerShell = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-Command', 'exit 0']).status === 0;
 
-for (const scenario of ['success', 'prepare-desktop', 'prepare-core', 'compile-desktop', 'compile-core', 'command-failure']) {
+for (const scenario of ['success', 'test-success', 'prepare-desktop', 'prepare-core', 'compile-desktop', 'compile-core', 'command-failure']) {
   test(`Windows packaging source and command gates: ${scenario}`, { skip: !hasPowerShell }, async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-windows-build-'));
     try {
@@ -44,7 +44,7 @@ function node {
     $global:Commands.Add(@($args))
     if ($args[0] -eq 'scripts/resolve-build-source.mjs') {
         New-Item -ItemType Directory -Path (Split-Path $args[1]) -Force | Out-Null
-        @{ sourceDir = (Join-Path $Root 'core'); sourceCommit = ('a' * 40); sourceRef = 'master'; sourceRepoUrl = 'https://github.com/Hzllo/AstrBot.git'; coreVersion = '4.30.4' } | ConvertTo-Json | Set-Content $args[1]
+        @{ sourceDir = (Join-Path $Root 'core'); sourceCommit = ('a' * 40); sourceRef = 'master'; sourceRepoUrl = 'https://github.com/Hzllo/AstrBot.git'; coreVersion = '4.30.4'; buildEnvironment = $env:HAULBOT_BUILD_ENV } | ConvertTo-Json | Set-Content $args[1]
     }
 }
 function pnpm {
@@ -90,9 +90,9 @@ try {
       const harnessPath = path.join(root, 'harness.ps1');
       await writeFile(harnessPath, harness);
       const result = spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-File', harnessPath, root, scenario], {
-        env: { ...process.env, PYTHON: 'python' }, encoding: 'utf8',
+        env: { ...process.env, HAULBOT_BUILD_ENV: scenario === 'test-success' ? 'test' : 'prod', PYTHON: 'python' }, encoding: 'utf8',
       });
-      if (scenario === 'success') {
+      if (scenario.endsWith('success')) {
         assert.equal(result.status, 0, result.stderr);
         const commands = JSON.parse(await readFile(path.join(root, 'commands.json'), 'utf8'));
         assert.ok(commands.some(args => args.includes('--locked') && args.includes('nsis')));
@@ -103,8 +103,12 @@ try {
         assert.equal(archives.length, 2);
         assert.equal(archives[0].at(-1), 'a'.repeat(40));
         assert.equal(archives[1].at(-1), 'b'.repeat(40));
-        assert.equal(await readFile(path.join(root, 'dist/HaulBot_4.30.4_build2_windows_x64_setup.exe'), 'utf8'), 'installer');
-        assert.match(await readFile(path.join(root, 'dist/HaulBot_4.30.4_build2_windows_x64_setup.exe.sha256'), 'utf8'), /^[0-9a-f]{64}  HaulBot_/);
+        const suffix = scenario === 'test-success' ? '_test' : '';
+        const installer = `dist/HaulBot_4.30.4_build2${suffix}_windows_x64_setup.exe`;
+        assert.equal(await readFile(path.join(root, installer), 'utf8'), 'installer');
+        assert.match(await readFile(path.join(root, `${installer}.sha256`), 'utf8'), /^[0-9a-f]{64}  HaulBot_/);
+        await readFile(path.join(root, `dist/HaulBot-core-source${suffix}.zip`));
+        await readFile(path.join(root, `dist/HaulBot-desktop-source${suffix}.zip`));
       } else {
         assert.notEqual(result.status, 0);
         assert.match(result.stderr, scenario === 'command-failure' ? /Command failed: pnpm/ : new RegExp(`${scenario.endsWith('core') ? 'Core' : 'Desktop'} source changed during packaging`));

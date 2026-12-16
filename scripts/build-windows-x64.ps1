@@ -30,6 +30,8 @@ if ($source.sourceCommit -notmatch '^[0-9a-f]{40}$') {
 $env:ASTRBOT_SOURCE_DIR = $source.sourceDir
 $env:ASTRBOT_SOURCE_GIT_REF = $source.sourceCommit
 $env:ASTRBOT_DESKTOP_VERSION = $source.coreVersion
+$env:HAULBOT_BUILD_ENV = $source.buildEnvironment
+$environmentSuffix = if ($env:HAULBOT_BUILD_ENV -eq 'test') { '_test' } else { '' }
 $env:ASTRBOT_DESKTOP_TARGET_ARCH = 'x64'
 $env:ASTRBOT_DISABLE_METRICS = '1'
 $env:ASTRBOT_DESKTOP_RELEASE_BASE_URL = 'https://github.com/Hzllo/HaulBot-desktop/releases'
@@ -73,12 +75,12 @@ $installers = @(Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/b
 if ($installers.Count -ne 1) {
     throw 'Expected exactly one NSIS installer; clean stale build outputs before rebuilding.'
 }
-$artifactName = "HaulBot_$($source.coreVersion)_build2_windows_x64_setup.exe"
+$artifactName = "HaulBot_$($source.coreVersion)_build2${environmentSuffix}_windows_x64_setup.exe"
 $artifact = Join-Path $root "dist/$artifactName"
 Copy-Item $installers[0].FullName $artifact -Force
 $digest = (Get-FileHash $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$artifact.sha256", "$digest  $artifactName`n")
-Invoke-Checked git @('-C', $source.sourceDir, 'archive', '--format=zip', '--prefix=HaulBot-core/', '-o', (Join-Path $root 'dist/HaulBot-core-source.zip'), $source.sourceCommit)
-Invoke-Checked git @('archive', '--format=zip', '--prefix=HaulBot-desktop/', '-o', (Join-Path $root 'dist/HaulBot-desktop-source.zip'), $desktopCommit)
+Invoke-Checked git @('-C', $source.sourceDir, 'archive', '--format=zip', '--prefix=HaulBot-core/', '-o', (Join-Path $root "dist/HaulBot-core-source${environmentSuffix}.zip"), $source.sourceCommit)
+Invoke-Checked git @('archive', '--format=zip', '--prefix=HaulBot-desktop/', '-o', (Join-Path $root "dist/HaulBot-desktop-source${environmentSuffix}.zip"), $desktopCommit)
 Invoke-Checked $pythonBin @('scripts/build-record.py', $artifact)
 Write-Host "Created $artifact"

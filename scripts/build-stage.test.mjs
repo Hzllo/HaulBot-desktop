@@ -84,3 +84,30 @@ test('signed resources acquire a new checkpoint without accepting an unrecorded 
     assert.equal(reusableResources(root, 'fixed inputs'), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('resource checkpoints separate test URLs and both environment switch directions', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'haulbot-environment-key-'));
+  try {
+    fs.mkdirSync(path.join(root, 'dist'));
+    fs.mkdirSync(path.join(root, 'resources'));
+    fs.writeFileSync(path.join(root, 'dist/build-source.json'), JSON.stringify({ sourceCommit: 'a'.repeat(40) }));
+    fs.writeFileSync(path.join(root, 'dist/build-tools.json'), '{}');
+    const run = () => ({ status: 0, stdout: 'b'.repeat(40) });
+    const testEnv = { HAULBOT_BUILD_ENV: 'test', HAULBOT_TEST_TMS_BASE_URL: 'https://tms.example/api', HAULBOT_TEST_DATA_BASE_URL: 'https://data.example' };
+    const key = (env) => resourceKey(root, { env, run });
+    const prod = key({});
+    assert.equal(key({ ...testEnv, HAULBOT_BUILD_ENV: 'prod', HAULBOT_TEST_TMS_BASE_URL: 'invalid' }), prod);
+    const firstTest = key(testEnv);
+    assert.notEqual(firstTest, prod);
+    checkpointResources(root, prod);
+    assert.equal(reusableResources(root, firstTest), false);
+    checkpointResources(root, firstTest);
+    assert.equal(reusableResources(root, firstTest), true);
+    assert.equal(reusableResources(root, prod), false);
+    for (const name of ['HAULBOT_TEST_TMS_BASE_URL', 'HAULBOT_TEST_DATA_BASE_URL']) {
+      assert.equal(reusableResources(root, key({ ...testEnv, [name]: 'https://changed.example' })), false);
+      assert.throws(() => key({ ...testEnv, [name]: '' }), new RegExp(`${name} is required`));
+    }
+    assert.doesNotMatch(fs.readFileSync(path.join(root, 'runtime/build-checkpoints/resources.json'), 'utf8'), /https?:/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

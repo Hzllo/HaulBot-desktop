@@ -21,6 +21,7 @@ with artifact.open("rb") as installer:
 record = {
     "product": "HaulBot",
     "build": 2,
+    "environment": os.environ.get("HAULBOT_BUILD_ENV", "prod"),
     "builtAt": datetime.now(UTC).isoformat(),
     "artifact": artifact.name,
     "sha256": artifact_sha256,
@@ -71,6 +72,7 @@ for name, command in {
     if platform.system() == "Windows" and name == "pnpm":
         command = ["cmd.exe", "/d", "/c", "pnpm", "--version"]
     record["tools"][name] = subprocess.check_output(command, text=True).strip()
-(artifact.parent / "build-record.json").write_text(
+record_name = "build-record_test.json" if record["environment"] == "test" else "build-record.json"
+(artifact.parent / record_name).write_text(
     json.dumps(record, indent=2) + "\n", encoding="utf-8"
 )

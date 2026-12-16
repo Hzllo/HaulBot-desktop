@@ -107,4 +107,12 @@ Windows 对应路径通常为 `C:\Users\<用户名>\.haulbot\data\cmd_config.jso
 
 默认从自有 Core master 构建，开始时固定 SHA 并记录到 dist/build-source.json。ASTRBOT_SOURCE_DIR 仅在明确需要本地源码时指定；取本地干净 HEAD，同时给 ref 时必须匹配，不强制覆盖修改。安装包内核/WebUI均取同一 checkout。Node 24.13.0、pnpm 10.28.2、Rust 1.93.1，构建用 Python 3.12。完整步骤见 [开发文档](development.md#构建与源码选择)。
 
+| 变量 | 用途 | 默认值/行为 |
+| --- | --- | --- |
+| `HAULBOT_BUILD_ENV` | 构建时固定安装包环境 | 未设置为 `prod`；只接受 `prod` / `test`，非法值失败；不用于运行时切换 |
+| `HAULBOT_TEST_TMS_BASE_URL` | test 包的 TMS 基地址 | test 必填；prod 忽略；GitHub 从同名 Actions secret 读取，本地由受控环境注入 |
+| `HAULBOT_TEST_DATA_BASE_URL` | test 包的 Data 基地址 | test 必填；prod 忽略；配置来源同上 |
+
+地址校验、双端占位命令及产物命名见 [test / prod 安装包](development.md#test--prod-安装包)。这三个变量与 Core 源码调试地址变量独立，`make clean-env` 会清理它们。
+
 一期不读取 updater 的 stable/nightly endpoint、官方 updater 公钥或 R2 配置。更新和修复安装都使用自有下载入口。原生自动更新模块由手动分发流程取代。

@@ -25,6 +25,7 @@ import { prepareFeishuRuntime } from './feishu-runtime.mjs';
 import { prepareEmbeddingRuntime } from './embedding-runtime.mjs';
 import { prepareOfficialKnowledgeBase } from './official-knowledge-base.mjs';
 import { digest, prepareDependencyRuntime } from './build-cache.mjs';
+import { applyBuildEnvironment, resolveBuildEnvironment } from '../build-environment.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..', '..');
@@ -708,6 +709,7 @@ const validateDiscordPackage = (runtimePython) => {
 };
 
 const main = async () => {
+  const environment = resolveBuildEnvironment();
   const resolvedSourceDir = requireSourceDir();
 
   const runtimeSourceReal = resolveAndValidateRuntimeSource({
@@ -736,6 +738,7 @@ const main = async () => {
 
   prepareOutputDirs();
   copyAppSources(resolvedSourceDir);
+  applyBuildEnvironment({ sourceDir: resolvedSourceDir, appDir, environment });
   const officialKnowledgeBase = await prepareOfficialKnowledgeBase({ sourceDir: resolvedSourceDir, backendDir: outputDir });
   let runtimePython;
   prepareDependencyRuntime({

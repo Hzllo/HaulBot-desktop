@@ -11,6 +11,12 @@ on:
         required: false
         default: master
         type: string
+      build_env:
+        description: Fixed installer environment
+        required: true
+        default: prod
+        type: choice
+        options: [prod, test]
 
 permissions:
   contents: read
@@ -33,6 +39,9 @@ jobs:
         env:
           ASTRBOT_SOURCE_GIT_REF: ${{ inputs.core_ref }}
           ASTRBOT_SOURCE_GIT_URL: https://github.com/Hzllo/AstrBot.git
+          HAULBOT_BUILD_ENV: ${{ inputs.build_env }}
+          HAULBOT_TEST_TMS_BASE_URL: ${{ secrets.HAULBOT_TEST_TMS_BASE_URL }}
+          HAULBOT_TEST_DATA_BASE_URL: ${{ secrets.HAULBOT_TEST_DATA_BASE_URL }}
         shell: bash
         run: |
           set -euo pipefail
@@ -62,18 +71,24 @@ jobs:
           python-version: '3.12'
           rust-toolchain: '1.93.1'
       - name: Verify packaging behavior
-        run: node --test scripts/build-record.test.mjs scripts/build-windows-x64.test.mjs scripts/ci/build-desktop-tauri-workflow.test.mjs scripts/backend/feishu-runtime.test.mjs scripts/backend/embedding-runtime.test.mjs scripts/backend/runtime-layout-utils.test.mjs scripts/prepare-resources/resource-identity.test.mjs
+        run: node --test scripts/build-environment.test.mjs scripts/build-stage.test.mjs scripts/build-record.test.mjs scripts/build-windows-x64.test.mjs scripts/ci/build-desktop-tauri-workflow.test.mjs scripts/backend/feishu-runtime.test.mjs scripts/backend/embedding-runtime.test.mjs scripts/backend/runtime-layout-utils.test.mjs scripts/prepare-resources/resource-identity.test.mjs
       - name: Build macOS arm64 internal trial installer
         if: runner.os == 'macOS'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          HAULBOT_BUILD_ENV: ${{ inputs.build_env }}
+          HAULBOT_TEST_TMS_BASE_URL: ${{ secrets.HAULBOT_TEST_TMS_BASE_URL }}
+          HAULBOT_TEST_DATA_BASE_URL: ${{ secrets.HAULBOT_TEST_DATA_BASE_URL }}
         run: pnpm run build:macos-arm64
       - name: Build Windows x64 internal trial installer
         if: runner.os == 'Windows'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          HAULBOT_BUILD_ENV: ${{ inputs.build_env }}
+          HAULBOT_TEST_TMS_BASE_URL: ${{ secrets.HAULBOT_TEST_TMS_BASE_URL }}
+          HAULBOT_TEST_DATA_BASE_URL: ${{ secrets.HAULBOT_TEST_DATA_BASE_URL }}
         run: pnpm run build:windows-x64
       - name: Show Windows build source changes on failure
         if: failure() && runner.os == 'Windows'
@@ -84,6 +99,6 @@ jobs:
           git diff --no-ext-diff -- src-tauri/Cargo.toml
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: HaulBot-${{ matrix.platform }}-trial
+          name: HaulBot-${{ matrix.platform }}${{ inputs.build_env == 'test' && '-test' || '' }}-trial
           path: dist/
           if-no-files-found: error

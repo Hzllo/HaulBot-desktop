@@ -28,7 +28,7 @@ test('remote master is fetched into vendor and frozen before either resource bui
     git(remote, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'initial');
     const firstCommit = git(remote, 'rev-parse', 'HEAD');
     const output = path.join(desktop, 'dist/source.json');
-    const env = { ...process.env, ASTRBOT_SOURCE_GIT_URL: remote };
+    const env = { ...process.env, HAULBOT_BUILD_ENV: 'prod', ASTRBOT_SOURCE_GIT_URL: remote };
     delete env.ASTRBOT_SOURCE_DIR;
     delete env.ASTRBOT_SOURCE_GIT_REF;
     delete env.ASTRBOT_SOURCE_GIT_REF_IS_COMMIT;
@@ -40,6 +40,7 @@ test('remote master is fetched into vendor and frozen before either resource bui
     assert.equal(pinned.sourceDir, path.join(desktop, 'vendor/AstrBot'));
     assert.equal(pinned.sourceCommit, firstCommit);
     assert.equal(pinned.coreVersion, '4.30.0');
+    assert.equal(pinned.buildEnvironment, 'prod');
     assert.equal(git(pinned.sourceDir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'HEAD');
 
     await writeFile(path.join(remote, 'main.py'), 'print("new master")\n');
@@ -70,6 +71,17 @@ test('remote master is fetched into vendor and frozen before either resource bui
     assert.notEqual(mismatch.status, 0);
     assert.match(mismatch.stderr, /Local Core HEAD must match/);
     assert.equal(git(remote, 'rev-parse', 'HEAD'), secondCommit);
+    const testEnv = { HAULBOT_BUILD_ENV: 'test', HAULBOT_TEST_TMS_BASE_URL: 'https://tms.example/api', HAULBOT_TEST_DATA_BASE_URL: 'https://data.example' };
+    const testBuild = resolve({ ...testEnv, ASTRBOT_SOURCE_DIR: remote });
+    assert.equal(testBuild.status, 0, testBuild.stderr);
+    const testRecord = await readFile(output, 'utf8');
+    assert.equal(JSON.parse(testRecord).buildEnvironment, 'test');
+    for (const value of Object.values(testEnv).slice(1)) {
+      assert.ok(!`${testRecord}${testBuild.stdout}${testBuild.stderr}`.includes(value));
+    }
+    const invalid = resolve({ ...testEnv, HAULBOT_TEST_DATA_BASE_URL: '' });
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /HAULBOT_TEST_DATA_BASE_URL is required/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

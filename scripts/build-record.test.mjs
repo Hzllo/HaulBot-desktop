@@ -5,11 +5,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
-for (const [platform, extension, signing] of [
-  ['Darwin', 'dmg', /ad-hoc.*not notarized/],
-  ['Windows', 'exe', /unsigned.*internal trial/],
+for (const [platform, extension, signing, buildEnvironment] of [
+  ['Darwin', 'dmg', /ad-hoc.*not notarized/, 'prod'],
+  ['Windows', 'exe', /unsigned.*internal trial/, 'prod'],
+  ['Darwin', 'dmg', /ad-hoc.*not notarized/, 'test'],
 ]) {
-  test(`build record captures ${platform} installer digest, source and toolchains`, async () => {
+  test(`build record captures ${platform} ${buildEnvironment} installer digest, source and toolchains`, async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-record-'));
     try {
       for (const dir of ['scripts', 'resources/backend', 'dist']) {
@@ -57,12 +58,13 @@ subprocess.check_output = output
 sys.argv = [sys.argv[1], sys.argv[2]]
 runpy.run_path(sys.argv[0], run_name='__main__')
 `, path.join(root, 'scripts/build-record.py'), artifact, platform], {
-        env: { ...process.env, ASTRBOT_SOURCE_GIT_REF: 'a'.repeat(40), APPLE_SIGNING_IDENTITY: '-' },
+        env: { ...process.env, HAULBOT_BUILD_ENV: buildEnvironment, ASTRBOT_SOURCE_GIT_REF: 'a'.repeat(40), APPLE_SIGNING_IDENTITY: '-' },
         encoding: 'utf8',
       });
       assert.equal(result.status, 0, result.stderr);
-      const record = JSON.parse(await readFile(path.join(root, 'dist/build-record.json'), 'utf8'));
+      const record = JSON.parse(await readFile(path.join(root, buildEnvironment === 'test' ? 'dist/build-record_test.json' : 'dist/build-record.json'), 'utf8'));
       assert.equal(record.build, 2);
+      assert.equal(record.environment, buildEnvironment);
       assert.deepEqual(record.officialKnowledgeBase, {
         name: '官方知识库', path: 'app/astrbot/core/knowledge_base/official_documents',
         files: [{ path: 'nested/guide.pdf', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }],
