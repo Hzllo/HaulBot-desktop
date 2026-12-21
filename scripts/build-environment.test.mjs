@@ -11,12 +11,13 @@ const testEnv = {
   HAULBOT_TEST_TMS_BASE_URL: 'https://test-tms.example/api/',
   HAULBOT_TEST_DATA_BASE_URL: 'http://test-data.example:8080/',
 };
-const testUrls = { TMS_API_BASE_URL: 'https://test-tms.example/api', DATA_API_BASE_URL: 'http://test-data.example:8080' };
-const prodUrls = { TMS_API_BASE_URL: 'https://prod-tms.example/api', DATA_API_BASE_URL: 'https://prod-data.example' };
-// Core 96cc54c's source/packaged URL contract, with example defaults and no application imports.
+const testUrls = { TMS_API_BASE_URL: 'https://test-tms.example/api', DATA_API_BASE_URL: 'http://test-data.example:8080', TMS_MCP_BASE_URL: 'https://data.test.haulgonb.com' };
+const prodUrls = { TMS_API_BASE_URL: 'https://prod-tms.example/api', DATA_API_BASE_URL: 'https://prod-data.example', TMS_MCP_BASE_URL: 'https://prod-data.example' };
+// Core source/packaged URL contract, with example defaults and no application imports.
 const authSource = `import os
 TMS_API_BASE_URL = "${prodUrls.TMS_API_BASE_URL}"
 DATA_API_BASE_URL = "${prodUrls.DATA_API_BASE_URL}"
+TMS_MCP_BASE_URL = ""
 TMS_BASE_URL_ENV = "HAULBOT_TMS_BASE_URL"
 DATA_BASE_URL_ENV = "HAULBOT_DATA_BASE_URL"
 def _source_run_override(name):
@@ -50,7 +51,7 @@ import json, sys
 scope = {"is_frozen_runtime": lambda: sys.argv[2] == "frozen"}
 with open(sys.argv[1], encoding="utf-8") as source:
     exec(compile(source.read(), sys.argv[1], "exec"), scope)
-print(json.dumps({"TMS_API_BASE_URL": scope["tms_base_url"](), "DATA_API_BASE_URL": scope["data_base_url"]()}))
+print(json.dumps({"TMS_API_BASE_URL": scope["tms_base_url"](), "DATA_API_BASE_URL": scope["data_base_url"](), "TMS_MCP_BASE_URL": scope["TMS_MCP_BASE_URL"] or scope["data_base_url"]()}))
 `, file, frozen ? 'frozen' : 'source'], {
     encoding: 'utf8',
     env: { ...process.env, ASTRBOT_DESKTOP_CLIENT: '', HAULBOT_TMS_BASE_URL: '', HAULBOT_DATA_BASE_URL: '', ...extraEnv },
@@ -79,9 +80,9 @@ test('test requires both addresses and reports variable names without values', (
   }
 });
 
-test('both constants are injected from pristine source on repeat and reverse environment switches', (t) => {
+test('all three constants are injected from pristine source on repeat and reverse environment switches', (t) => {
   const files = fixture(t, authSource.replaceAll('\n', '\r\n'));
-  for (const env of [testEnv, testEnv, {}, { ...testEnv, HAULBOT_TEST_TMS_BASE_URL: 'https://second-tms.example/api' }, { ...testEnv, HAULBOT_BUILD_ENV: 'prod' }]) {
+  for (const env of [testEnv, testEnv, {}, { ...testEnv, HAULBOT_TEST_TMS_BASE_URL: 'https://second-tms.example/api' }, { ...testEnv, HAULBOT_TEST_DATA_BASE_URL: 'https://second-data.example' }, { ...testEnv, HAULBOT_BUILD_ENV: 'prod' }]) {
     const environment = resolveBuildEnvironment(env);
     applyBuildEnvironment({ ...files, environment });
     assert.deepEqual(readUrls(files.target), environment.name === 'test' ? environment.urls : prodUrls);
@@ -96,7 +97,7 @@ test('packaged URLs stay fixed while the untouched source still honors debug ove
   const runtimeEnv = { ...testEnv, HAULBOT_BUILD_ENV: 'prod', HAULBOT_TEST_TMS_BASE_URL: 'https://other.example', HAULBOT_TMS_BASE_URL: 'https://debug-tms.example/api/', HAULBOT_DATA_BASE_URL: 'https://debug-data.example/' };
   assert.deepEqual(readUrls(files.target, { ...runtimeEnv, ASTRBOT_DESKTOP_CLIENT: '1' }), testUrls);
   assert.deepEqual(readUrls(files.target, runtimeEnv, true), testUrls);
-  assert.deepEqual(readUrls(files.source, runtimeEnv), { TMS_API_BASE_URL: 'https://debug-tms.example/api', DATA_API_BASE_URL: 'https://debug-data.example' });
+  assert.deepEqual(readUrls(files.source, runtimeEnv), { TMS_API_BASE_URL: 'https://debug-tms.example/api', DATA_API_BASE_URL: 'https://debug-data.example', TMS_MCP_BASE_URL: 'https://debug-data.example' });
 });
 
 test('URL path characters remain data when serialized into Python constants', (t) => {
@@ -106,10 +107,10 @@ test('URL path characters remain data when serialized into Python constants', (t
   assert.equal(readUrls(files.target).TMS_API_BASE_URL, `https://tms.example/api/$&%22'`);
 });
 
-test('unsupported Core constants fail before writing either test value', (t) => {
-  for (const content of [authSource.replace('DATA_API_BASE_URL =', 'RENAMED ='), `${authSource}TMS_API_BASE_URL = "https://duplicate.example"\n`]) {
+test('unsupported Core constants fail before writing any test value', (t) => {
+  for (const content of [authSource.replace('DATA_API_BASE_URL =', 'RENAMED ='), authSource.replace('TMS_MCP_BASE_URL =', 'RENAMED ='), `${authSource}TMS_API_BASE_URL = "https://duplicate.example"\n`]) {
     const files = fixture(t, content);
-    assert.throws(() => applyBuildEnvironment({ ...files, environment: resolveBuildEnvironment(testEnv) }), /must define exactly one (TMS|DATA)_API_BASE_URL string constant/);
+    assert.throws(() => applyBuildEnvironment({ ...files, environment: resolveBuildEnvironment(testEnv) }), /must define exactly one (?:TMS_API_BASE_URL|DATA_API_BASE_URL|TMS_MCP_BASE_URL) string constant/);
     assert.equal(fs.readFileSync(files.target, 'utf8'), 'stale staging copy');
   }
 });
