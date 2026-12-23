@@ -76,6 +76,8 @@ export const prepareWebui = async ({
   });
   const buildEnvironment = {
     VITE_ASTRBOT_RELEASE_BASE_URL: resolveDesktopReleaseBaseUrl(),
+    VITE_HAULBOT_SHOW_PLUGIN_MARKET: process.env.VITE_HAULBOT_SHOW_PLUGIN_MARKET || '0',
+    VITE_HAULBOT_VIRTUAL_PERSON_COLLECTION_RANGE: process.env.VITE_HAULBOT_VIRTUAL_PERSON_COLLECTION_RANGE || '3m',
   };
   const pnpmVersion = runChecked('pnpm', ['--version'], dashboardDir, {}, {
     encoding: 'utf8', stdio: 'pipe', shell: process.platform === 'win32',
