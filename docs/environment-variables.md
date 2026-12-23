@@ -51,6 +51,8 @@
 | `ASTRBOT_DESKTOP_BACKEND_RUNTIME` | 外部后端 runtime 根目录 | 存在时优先使用 |
 | `ASTRBOT_DESKTOP_CPYTHON_HOME` | 外部 CPython 根目录 | 作为 bundled runtime 回退 |
 | `ASTRBOT_DESKTOP_TARGET_ARCH` | 显式指定资源准备阶段要打包的桌面目标架构 | 默认空；未设置时回退到当前 Node 进程架构，CI 建议显式传 `amd64` 或 `arm64` |
+| `VITE_HAULBOT_VIRTUAL_PERSON_COLLECTION_RANGE` | WebUI 构建时虚拟人初始化的默认时间范围 | 默认 `3m`，可选 `1m`、`3m`、`6m`、`1y` |
+| `VITE_HAULBOT_SHOW_PLUGIN_MARKET` | WebUI 构建时是否显示插件市场入口 | 默认 `0`，设置为 `1` 显示 |
 | `ASTRBOT_DESKTOP_WINDOWS_ARM_BACKEND_ARCH` | Windows ARM64 构建时覆盖 bundled backend Python 架构 | 默认空；在 Windows ARM64 上默认为 `amd64`，可显式设为 `amd64`/`x64` 或 `arm64`/`aarch64` |
 
 ## 3. 桌面进程写入给后端子进程
