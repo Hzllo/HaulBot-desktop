@@ -11,7 +11,7 @@ const testEnv = {
   HAULBOT_TEST_TMS_BASE_URL: 'https://test-tms.example/api/',
   HAULBOT_TEST_DATA_BASE_URL: 'http://test-data.example:8080/',
 };
-const testUrls = { TMS_API_BASE_URL: 'https://test-tms.example/api', DATA_API_BASE_URL: 'http://test-data.example:8080', TMS_MCP_BASE_URL: 'https://data.test.haulgonb.com' };
+const testUrls = { TMS_API_BASE_URL: 'https://test-tms.example/api', DATA_API_BASE_URL: 'http://test-data.example:8080', TMS_MCP_BASE_URL: 'http://test-data.example:8080' };
 const prodUrls = { TMS_API_BASE_URL: 'https://prod-tms.example/api', DATA_API_BASE_URL: 'https://prod-data.example', TMS_MCP_BASE_URL: 'https://prod-data.example' };
 // Core source/packaged URL contract, with example defaults and no application imports.
 const authSource = `import os
