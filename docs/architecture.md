@@ -113,7 +113,7 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 3. `runtime-manifest.mjs` 生成 backend manifest；最终 attestation 加入 Desktop/Core/source 信息以及 WebUI marker/index/入口摘要。
 4. `src-tauri/build.rs` 对最终 manifest 原始字节计算 SHA-256 并编入可执行文件；release 构建缺少 manifest 时直接失败。
 
-`scripts/build-environment.mjs` 统一校验构建环境；backend 复制源码后、生成最终资源身份前，将 test 地址写入 Core 副本的两个基地址常量，原 checkout 与源码调试覆盖规则不变。资源 checkpoint 区分环境及地址输入的摘要；运行时不读取构建环境选项。操作参数见 [开发指南](development.md#test--prod-安装包)。
+`scripts/build-environment.mjs` 统一校验构建环境；backend 复制源码后、生成最终资源身份前，将 test 地址写入 Core 副本的 TMS、Data 以及跟随 Data API 的 MCP 基地址常量，原 checkout 与源码调试覆盖规则不变。资源 checkpoint 区分环境及地址输入的摘要；运行时不读取构建环境选项。操作参数见 [开发指南](development.md#test--prod-安装包)。
 
 飞书数字员工的 Node.js 24.13.0 与官方 Lark CLI 1.0.100 只在复制后的
 `backend/app/astrbot/builtin_stars/haulbot_feishu_employee/runtime/` 生成，worker 源码来自同一固定 Core 提交。

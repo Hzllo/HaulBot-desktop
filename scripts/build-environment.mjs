@@ -26,7 +26,7 @@ export const resolveBuildEnvironment = (env = process.env) => {
       }
       urls[constant] = url.href.replace(/\/+$/, '');
     }
-    urls.TMS_MCP_BASE_URL = 'https://data.test.haulgonb.com';
+    urls.TMS_MCP_BASE_URL = urls.DATA_API_BASE_URL;
   }
   return { name, urls };
 };

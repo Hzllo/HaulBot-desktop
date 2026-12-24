@@ -84,7 +84,7 @@ pnpm run build:windows-x64
 
 `test` 必须同时提供两个合法的绝对 HTTP(S) 基地址；禁止凭据、查询参数、fragment、反斜杠及空白，尾部 `/` 会移除。缺值、非法地址或非法 `HAULBOT_BUILD_ENV` 立即失败，只报告变量名和原因，不回退生产。不要对含配置的构建启用 shell trace，也不要打印生成的 Core 文件。`prod` 不读取测试地址，保留所选 Core 的生产默认。
 
-共享 helper 仅在复制后的 `resources/backend/app/` 中替换 `TMS_API_BASE_URL`、`DATA_API_BASE_URL`，原 Core checkout 不改动。安装后地址固定，运行时环境变量不能切换；源码调试用的 `HAULBOT_TMS_BASE_URL` / `HAULBOT_DATA_BASE_URL` 保持原语义。资源 checkpoint 包含环境及地址输入的摘要，切换环境或修改地址会重建 Core 副本，避免复用另一环境的资源。两个包仍使用同一应用身份和 `~/.haulbot` 数据根。
+共享 helper 仅在复制后的 `resources/backend/app/` 中替换 `TMS_API_BASE_URL`、`DATA_API_BASE_URL` 和跟随 Data API 的 `TMS_MCP_BASE_URL`，原 Core checkout 不改动。安装后地址固定，运行时环境变量不能切换；源码调试用的 `HAULBOT_TMS_BASE_URL` / `HAULBOT_DATA_BASE_URL` 保持原语义。资源 checkpoint 包含环境及地址输入的摘要，切换环境或修改地址会重建 Core 副本，避免复用另一环境的资源。两个包仍使用同一应用身份和 `~/.haulbot` 数据根。
 
 生产文件名保持兼容。测试安装包为 `HaulBot_<version>_build2_test_macos_arm64.dmg` / `HaulBot_<version>_build2_test_windows_x64_setup.exe`，对应 SHA-256 同名追加 `.sha256`；源码 zip 为 `HaulBot-core-source_test.zip`、`HaulBot-desktop-source_test.zip`，构建记录为 `build-record_test.json`（仅记录环境名，不记录地址）。Core 源码 zip 保留原提交，Desktop 源码 zip 提供构建时注入脚本，重现测试包需由构建环境提供同名配置。Actions artifact 为 `HaulBot-<platform>-test-trial`，生产仍为 `HaulBot-<platform>-trial`；两者均只上传 artifact，不发布 Release。
 
