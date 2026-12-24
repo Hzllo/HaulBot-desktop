@@ -82,8 +82,10 @@ const readProjectRequiresPythonLowerBound = (sourceDir) => {
     return null;
   }
 
-  const probeCommands =
-    process.platform === 'win32'
+  const configuredPython = process.env.PYTHON?.trim();
+  const probeCommands = configuredPython
+    ? [{ cmd: configuredPython, prefixArgs: [] }]
+    : process.platform === 'win32'
       ? [
           { cmd: 'python', prefixArgs: [] },
           { cmd: 'py', prefixArgs: ['-3'] },
