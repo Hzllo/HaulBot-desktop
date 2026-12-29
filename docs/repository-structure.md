@@ -65,6 +65,8 @@
     - updater 检查/下载/安装/通道 IPC 返回结构与映射 helper。
 - `backend/`
   - backend 子系统目录。
+  - `backend/account.rs`
+    - 打包版默认数据目录的归属标记、换号请求核对与首次清理门禁。
   - `backend/config.rs`
     - 后端配置与 timeout/readiness 解析。
   - `backend/path.rs`
@@ -89,7 +91,7 @@
 - `main.rs`
   - 应用入口与流程编排。
 - `desktop_state.rs`
-  - `desktop_state.json` 共享路径解析，供 shell locale 与 update channel 共用。
+  - 桌面设置和语言共用的 `desktop_state.json` 路径、文件锁与清理期间的访问控制。
 - `app_runtime_events.rs`
   - 窗口/页面加载/退出事件的纯决策逻辑。
 - `logging.rs`
@@ -103,7 +105,7 @@
 - `process_control.rs`
   - 子进程 graceful/force 停止控制与等待策略。
 - `shell_locale.rs`
-  - shell locale 归一化、共享状态缓存读写与托盘文案映射。
+  - 壳层语言归一化、缓存读写、托盘和原生对话框文案。
 - `runtime_paths.rs`
   - source root / packaged root / 资源路径探测逻辑。
 - `packaged_webui.rs`

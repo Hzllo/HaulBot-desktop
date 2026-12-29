@@ -1,3 +1,4 @@
+pub(crate) mod account;
 pub(crate) mod config;
 pub(crate) mod http;
 pub(crate) mod http_response;

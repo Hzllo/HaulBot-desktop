@@ -10,6 +10,10 @@ The Windows trial is unsigned; the Mac trial is ad-hoc signed and not Apple nota
 
 Data and logs live under ~/.haulbot. HaulBot does not import or overwrite ~/.astrbot. The default WebUI is local at 127.0.0.1:6185; stop or reconfigure another application occupying this port.
 
+**The first launch after upgrading from a release without account isolation permanently clears legacy HaulBot data and local authorizations without prompting.** This includes in-app workspaces, backups and logs. Export any files you need outside `~/.haulbot` before upgrading. External files, cloud data and the installed application are kept.
+
+Each computer keeps one local TMS account's data. Signing out and returning to the same account preserves it. Switching to another verified account requires confirmation in the desktop app. Cancel to keep the previous data, or choose **Delete and switch** to start fresh. See [local data and migration](docs/data-migration.md).
+
 Choose **Options → Update HaulBot** to check [HaulBot Releases](https://github.com/Hzllo/HaulBot-desktop/releases) for a newer stable version. The desktop app can download the matching installer to Downloads and verify its SHA-256 digest. Back up `~/.haulbot`, quit HaulBot and install manually. Test builds are distributed separately. Startup never polls for releases.
 
 ## Build installers

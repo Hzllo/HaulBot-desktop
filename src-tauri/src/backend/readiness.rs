@@ -137,7 +137,7 @@ impl BackendState {
         let _spawn_guard = AtomicFlagGuard::try_set(&self.is_spawning)
             .ok_or_else(|| "Backend action already in progress.".to_string())?;
         let plan = self.resolve_launch_plan(app)?;
-        self.start_backend_process(app, &plan)?;
+        self.start_backend_process(app, &plan, None)?;
         self.wait_for_backend(&plan)?;
         Ok(plan.webui_cache_version)
     }
@@ -345,7 +345,7 @@ impl BackendState {
         (http_status, tcp_reachable)
     }
 
-    fn live_child_pid(&self) -> Result<u32, String> {
+    pub(crate) fn live_child_pid(&self) -> Result<u32, String> {
         let mut guard = self
             .child
             .lock()

@@ -1,8 +1,20 @@
 use std::{
     env,
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex, MutexGuard,
+    },
 };
+
+static RESETTING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn begin_reset() -> Result<crate::AtomicFlagGuard<'static>, String> {
+    // Drain active file operations, then suspend access without blocking the window.
+    let _guard = lock_desktop_state();
+    crate::AtomicFlagGuard::try_set(&RESETTING)
+        .ok_or_else(|| "Desktop state reset already in progress.".into())
+}
 
 pub(crate) fn lock_desktop_state() -> MutexGuard<'static, ()> {
     // Every module updates the same file, so lock the entire read-modify-write.
@@ -14,6 +26,9 @@ pub(crate) fn lock_desktop_state() -> MutexGuard<'static, ()> {
 pub(crate) static ROOT_ENV_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 pub(crate) fn resolve_desktop_state_path(packaged_root_dir: Option<&Path>) -> Option<PathBuf> {
+    if RESETTING.load(Ordering::Relaxed) {
+        return None;
+    }
     resolve_desktop_state_path_with_root(
         env::var(crate::ASTRBOT_ROOT_ENV).ok().as_deref(),
         packaged_root_dir,

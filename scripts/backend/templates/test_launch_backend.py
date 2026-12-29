@@ -1,4 +1,5 @@
 import importlib.util
+import sqlite3
 import ssl
 import tempfile
 import unittest
@@ -15,6 +16,33 @@ SPEC.loader.exec_module(launch_backend)
 
 
 class StartupHeartbeatTests(unittest.TestCase):
+    def test_reset_runs_only_the_local_data_helper_before_startup(self) -> None:
+        helper = mock.Mock()
+        with (
+            mock.patch.dict("sys.modules", {"astrbot.utils.local_account": helper}),
+            mock.patch.object(launch_backend.sys, "argv", ["launch_backend.py", "--reset-local-data"]),
+            mock.patch.object(launch_backend.sys, "path", []),
+            mock.patch.object(launch_backend, "start_startup_heartbeat") as start,
+            mock.patch.object(launch_backend.runpy, "run_path") as run_core,
+            mock.patch.object(launch_backend, "configure_stdio_utf8"),
+            mock.patch.dict("os.environ"),
+        ):
+            launch_backend.main()
+            helper.reset_local_data.assert_called_once_with()
+            for failure, code in (
+                (sqlite3.Error, 10),
+                (RuntimeError, 11),
+                (OSError, 12),
+                (ValueError, 13),
+            ):
+                with self.subTest(failure=failure):
+                    helper.reset_local_data.side_effect = failure("private")
+                    with self.assertRaises(SystemExit) as raised:
+                        launch_backend.main()
+                    self.assertEqual(raised.exception.code, code)
+            start.assert_not_called()
+            run_core.assert_not_called()
+
     def test_packaged_embedding_path_is_relative_to_the_moved_bundle(self) -> None:
         with tempfile.TemporaryDirectory(prefix="haulbot moved 中文 ") as root:
             with mock.patch.object(launch_backend, "BACKEND_DIR", Path(root)):

@@ -61,6 +61,7 @@ async function createRuntime(options = {}) {
   const insertedScriptDetails = [];
   const timers = [];
   const messageListeners = [];
+  const authListeners = [];
   const warnings = [];
   const frames = options.frames || [];
   const localValues = new Map(options.token ? [['token', options.token]] : []);
@@ -130,6 +131,7 @@ async function createRuntime(options = {}) {
     location,
     addEventListener(type, listener) {
       if (type === 'message') messageListeners.push(listener);
+      if (type === 'haulbot-auth-session') authListeners.push(listener);
     },
     setInterval() {
       return 1;
@@ -145,6 +147,7 @@ async function createRuntime(options = {}) {
       if (timer) timer.cleared = true;
     },
   };
+  window.top = options.framed ? {} : window;
   window.__TAURI_INTERNALS__ = {
     event: {
       async listen() {
@@ -162,6 +165,9 @@ async function createRuntime(options = {}) {
       }
       if (command === 'desktop_bridge_get_backend_state') {
         return { ok: true, reason: null };
+      }
+      if (command === 'desktop_bridge_switch_account') {
+        return { ok: false, reason: 'cancelled' };
       }
       throw new Error(`unexpected IPC command: ${command}`);
     },
@@ -222,6 +228,9 @@ async function createRuntime(options = {}) {
     insertedScriptDetails,
     timers,
     messageListeners,
+    sessionChanged() {
+      for (const listener of authListeners) listener();
+    },
     warnings,
     frames,
     evaluate,
@@ -233,6 +242,48 @@ async function createRuntime(options = {}) {
     },
   };
 }
+
+test('sign-out unloads granted scripts before another account can sign in', async () => {
+  for (const loaded of [true, false]) {
+    const runtime = await createRuntime({
+      token: 'first',
+      settings: { enabled: loaded, plugins: ['astrbot_plugin_palette'] },
+    });
+    assert.equal(runtime.scripts.length, Number(loaded));
+    let reloads = 0;
+    runtime.window.location.reload = () => { reloads += 1; };
+    runtime.sessionChanged();
+    assert.equal(reloads, 0);
+    runtime.localStorage.removeItem('token');
+    runtime.sessionChanged();
+    assert.equal(reloads, Number(loaded));
+  }
+});
+
+test('a previous session cannot finish loading an extension after sign-out', async () => {
+  const runtime = await createRuntime({ token: 'first', settleInitial: false });
+  runtime.localStorage.removeItem('token');
+  runtime.sessionChanged();
+  await settle();
+  assert.equal(runtime.scripts.length, 0);
+});
+
+test('account switch forwards only the verified request ID and returns native cancellation', async () => {
+  const runtime = await createRuntime();
+  const requestId = '0123456789abcdef0123456789abcdef';
+  const result = await runtime.window.astrbotDesktop.switchAccount(requestId);
+  assert.deepEqual(result, { ok: false, reason: 'cancelled' });
+  const calls = runtime.invocations.filter(({ command }) => command === 'desktop_bridge_switch_account');
+  assert.equal(calls.length, 1);
+  assert.deepEqual({ ...calls[0].payload }, { requestId });
+});
+
+test('a framed document cannot invoke the account switch bridge', async () => {
+  const runtime = await createRuntime({ framed: true });
+  const result = await runtime.window.astrbotDesktop.switchAccount('0123456789abcdef0123456789abcdef');
+  assert.equal(result.ok, false);
+  assert.equal(runtime.invocations.some(({ command }) => command === 'desktop_bridge_switch_account'), false);
+});
 
 for (const [label, settings] of [
   ['disabled', { enabled: false, plugins: ['astrbot_plugin_palette'] }],

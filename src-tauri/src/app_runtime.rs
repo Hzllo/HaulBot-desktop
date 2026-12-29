@@ -428,6 +428,7 @@ pub(crate) fn run() {
             crate::bridge::commands::desktop_bridge_get_app_update_channel,
             crate::bridge::commands::desktop_bridge_set_app_update_channel,
             crate::bridge::commands::desktop_bridge_restart_backend,
+            crate::bridge::commands::desktop_bridge_switch_account,
             crate::bridge::commands::desktop_bridge_stop_backend,
             crate::bridge::commands::desktop_bridge_pick_directory,
             crate::bridge::commands::desktop_bridge_get_plugin_ui_extensions,

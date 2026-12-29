@@ -93,6 +93,8 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 
 当前维护约定是：各模块共用同一个状态文件，但只管理自己的字段；共享锁覆盖完整的读改写，避免并发更新互相覆盖，读取和损坏文件修复也使用同一把锁。Desktop 设置缓存把持久化与缓存更新串行化；未知字段保留避免丢弃其他模块的配置。
 
+清理本机数据时，Desktop 等待已开始的文件操作结束，再暂时停用该状态文件。清理期间窗口可以读取已缓存的关闭偏好，清理成功才重置缓存。清理进程只通过退出码向桌面日志报告失败阶段，不回传原始数据库、授权和文件错误。
+
 ### 3.2 更新来源
 
 仅使用 `Hzllo/HaulBot-desktop` 的 GitHub Releases 完整安装包。Tauri 不生成自动更新资产，不提供 stable/nightly 切换。
@@ -140,9 +142,10 @@ Rust 继续只托管一个 Core Child，不解析业务模型配置。包内模�
 
 1. `app_runtime.rs` 初始化 Tauri 插件、窗口事件、页面加载事件和托盘，并在显示主窗口前应用启动主题。
 2. 启动页加载完成或等待 2 秒后开始后端启动流程。`startup_task.rs` 异步解析启动计划；打包态从 direct / `_up_/resources` 中选取与可执行文件绑定的完整资源根，开发态仍使用独立的 dev/custom 计划。
-3. backend readiness 在接受已运行或刚拉起的打包 backend 前，校验 `/api/v1/stats/versions`，并核对实际送出的 index 和 manifest 声明的入口摘要。
-4. backend ready 后用 manifest 摘要生成的 `astrbot_bundle` 查询参数导航主窗口；失败时进入可见的 startup error 路径。
-5. 页面加载过程中按来源策略注入 desktop bridge，并在需要时注入 startup loading mode。Dashboard 未在 10 秒内报告加载完成时，桌面端用原生对话框提示。
+3. 托管进程确认旧内核已退出后，仅在打包版默认 `~/.haulbot` 根检查 `data/account-owner.json`。标记缺失时先调用已校验的随包 Python 和 `launch_backend.py --reset-local-data`。该入口在内核打开数据库和日志之前运行，由 Core 清理本机授权、`data` 和 `logs` 并在成功后写入新标记。Desktop 请求 WebView 清除站点数据，并清理重启令牌和桌面权限缓存。WebUI 在登录时按数据标识的变化清空本地存储和会话存储。清理失败时不启动内核。开发环境和自定义目录不执行自动清理。
+4. backend readiness 在接受已运行或刚拉起的打包 backend 前，校验 `/api/v1/stats/versions`，并核对实际送出的 index 和 manifest 声明的入口摘要。
+5. backend ready 后用 manifest 摘要生成的 `astrbot_bundle` 查询参数导航主窗口；失败时进入可见的 startup error 路径。
+6. 页面加载过程中按来源策略注入 desktop bridge，并在需要时注入 startup loading mode。Dashboard 未在 10 秒内报告加载完成时，桌面端用原生对话框提示。
 
 ### 4.3 bridge 注入与桌面交互流程
 
@@ -167,6 +170,8 @@ Rust 继续只托管一个 Core Child，不解析业务模型配置。包内模�
 2. `restart_backend_flow.rs` 统一处理并发门禁。
 3. `backend/restart.rs` 和 `backend/restart_strategy.rs` 决定 graceful 或 fallback 路径。
 4. 完成后刷新 bridge / tray 侧可观察状态。
+
+TMS 换号复用同一重启门禁。Core 核实新身份与本机归属不同后，登录页通过 `window.astrbotDesktop.switchAccount(requestId)` 传入随机请求 ID，不传账号密码或令牌。主窗口原生确认框默认取消。确认前以及旧进程停止后都要核对 `data/account-switch.json` 中的请求 ID。核对通过后才移除归属标记，按启动流程执行清理并拉起新内核。此时 WebUI 再登录，旧账号的会话不能跨过重启。
 
 ### 4.6 退出流程
 

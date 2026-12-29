@@ -6,7 +6,11 @@ HAULGO LOGISTICS 基于 AstrBot 与 AstrBot Desktop 维护的自有桌面发行�
 
 Windows 试用包未签名，Mac 试用包采用 ad-hoc 签名且尚未 Apple 公证。正式分发需平台签名及 Mac 公证。现有低分辨率标识仅作试用素材，正式版需高清母版。
 
-打开「选项 → 更新 HaulBot」才会检查 [HaulBot 正式版本](https://github.com/Hzllo/HaulBot-desktop/releases)。桌面端可将匹配的安装包下载至系统下载目录并校验 SHA-256。备份 `~/.haulbot`、完全退出应用后手动安装。测试包单独分发。
+**从未隔离账号的版本升级后，首次启动会直接清空本机旧数据和授权，包括应用内工作区、备份和日志。** 请先把要保留的文件和备份导出到 `~/.haulbot` 以外。安装程序、外部文件和云端数据保留。
+
+此后同一 TMS 账号退出再登录会保留数据。更换账号时，桌面端会先提示。选择「取消」可保留原数据，选择「清空并切换」后需重新配置。详见[本机数据与迁移](docs/data-migration.md)。
+
+打开「选项 → 更新 HaulBot」才会检查 [HaulBot 正式版本](https://github.com/Hzllo/HaulBot-desktop/releases)。桌面端可将匹配的安装包下载至系统下载目录并校验 SHA-256。请先完全退出应用再手动安装。测试包单独分发。
 
 先读 [AGENTS.md](AGENTS.md) 和 [文档索引](docs/README.md)。main 只同步官方桌面 main，master 是自有产品基线，需求从 master 建分支。核心/WebUI在独立的 Hzllo/AstrBot 定制维护。
 

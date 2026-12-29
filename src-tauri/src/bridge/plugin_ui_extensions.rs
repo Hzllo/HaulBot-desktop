@@ -105,6 +105,13 @@ impl PluginUiExtensionRuntimeState {
             .insert(plugin.to_string());
     }
 
+    pub(crate) fn clear_declined(&self) {
+        self.declined
+            .lock()
+            .expect("plugin UI extension declined lock")
+            .clear();
+    }
+
     pub(crate) fn is_prompt_open(&self) -> bool {
         self.prompt_open.load(Ordering::Acquire)
     }
@@ -187,6 +194,8 @@ mod tests {
 
         assert!(state.is_declined("palette"));
         assert!(!state.is_declined("other"));
+        state.clear_declined();
+        assert!(!state.is_declined("palette"));
     }
 
     #[test]

@@ -17,6 +17,7 @@ use crate::bridge::updater_types::{
     DesktopAppUpdateChannelResult, DesktopAppUpdateCheckResult, DesktopAppUpdateResult,
 };
 use crate::desktop_settings::{self, StartupTheme};
+use crate::restart_backend_flow::RestartRequest;
 use crate::{
     append_desktop_log, restart_backend_flow, runtime_paths, shell_locale, tray,
     BackendBridgeResult, BackendBridgeState, BackendState, DEFAULT_SHELL_LOCALE,
@@ -115,7 +116,58 @@ pub(crate) async fn desktop_bridge_restart_backend(
         };
     }
 
-    restart_backend_flow::run_restart_backend_task(app_handle, auth_token).await
+    restart_backend_flow::run_restart_backend_task(app_handle, RestartRequest::Backend(auth_token))
+        .await
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_bridge_switch_account(
+    webview: tauri::Webview,
+    request_id: String,
+) -> BackendBridgeResult {
+    if !is_main_dashboard(&webview) || !webview.url().is_ok_and(|url| is_account_login(&url)) {
+        return BackendBridgeResult {
+            ok: false,
+            reason: Some("failed".into()),
+        };
+    }
+    restart_backend_flow::run_restart_backend_task(
+        webview.app_handle().clone(),
+        RestartRequest::SwitchAccount(request_id),
+    )
+    .await
+}
+
+fn is_account_login(url: &Url) -> bool {
+    matches!(url.path(), "/" | "/index.html")
+        && url.fragment().and_then(|route| route.split('?').next()) == Some("/auth/login")
+}
+
+fn confirmed(result: rfd::MessageDialogResult, erase: &str) -> bool {
+    matches!(result, rfd::MessageDialogResult::Custom(label) if label == erase)
+}
+
+pub(crate) fn confirm_account_switch(app: &AppHandle) -> bool {
+    let Some(window) = app.get_webview_window("main") else {
+        return false;
+    };
+    let locale = shell_locale::resolve_shell_locale(
+        DEFAULT_SHELL_LOCALE,
+        runtime_paths::default_packaged_root_dir(),
+    );
+    let texts = shell_locale::account_switch_dialog_texts(locale);
+    // Tauri maps Esc/close to the second custom button. Require an actual click instead.
+    let result = rfd::MessageDialog::new()
+        .set_parent(&window)
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title(texts.title)
+        .set_description(texts.message)
+        .set_buttons(rfd::MessageButtons::OkCancelCustom(
+            texts.cancel.into(),
+            texts.erase.into(),
+        ))
+        .show();
+    confirmed(result, texts.erase)
 }
 
 #[tauri::command]
@@ -538,4 +590,25 @@ pub(crate) async fn desktop_bridge_download_app_update(
 #[tauri::command]
 pub(crate) async fn desktop_bridge_install_app_update() -> DesktopAppUpdateResult {
     manual_download_install_result()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn account_switch_requires_the_login_page_and_explicit_erase_button() {
+        let login =
+            Url::parse("http://127.0.0.1:6185/?astrbot_bundle=test#/auth/login?redirect=/welcome")
+                .unwrap();
+        assert!(is_account_login(&login));
+        assert!(!is_account_login(&login.join("#/chat/room").unwrap()));
+        assert!(!is_account_login(
+            &login.join("/api/plugin#/auth/login").unwrap()
+        ));
+        use rfd::MessageDialogResult::{Cancel, Custom};
+        assert!(!confirmed(Cancel, "清空并切换"));
+        assert!(!confirmed(Custom("取消".into()), "清空并切换"));
+        assert!(confirmed(Custom("清空并切换".into()), "清空并切换"));
+    }
 }

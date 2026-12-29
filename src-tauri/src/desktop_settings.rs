@@ -30,6 +30,15 @@ impl DesktopSettingsCache {
         *settings = persist(&settings)?;
         Ok(())
     }
+
+    pub(crate) fn reset_local_data(
+        &self,
+        reset: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        let _guard = crate::desktop_state::begin_reset()?;
+        reset()?;
+        self.update(|_| Ok(DesktopSettings::default()))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -610,6 +619,29 @@ mod tests {
             Err("write failed".to_string())
         );
         assert_eq!(cache.get(), previous);
+    }
+
+    #[test]
+    fn account_reset_keeps_close_available_and_excludes_state_writes() {
+        let _root_guard = EnvVarGuard::clear(crate::ASTRBOT_ROOT_ENV);
+        let root = tempfile::tempdir().unwrap();
+        let previous = settings(true, false, false);
+        let cache = DesktopSettingsCache::new(previous.clone());
+        let reset = cache.reset_local_data(|| {
+            assert!(
+                cache.settings.try_lock().is_ok(),
+                "close blocked during reset"
+            );
+            assert_eq!(cache.get().close_action(false), Some(CloseAction::Exit));
+            assert!(write_startup_theme(Some(root.path()), StartupTheme::Light).is_err());
+            assert!(!state_path(root.path()).exists());
+            Err("cleanup failed".into())
+        });
+        assert!(reset.is_err());
+        assert_eq!(cache.get(), previous);
+        cache.reset_local_data(|| Ok(())).unwrap();
+        assert_eq!(cache.get(), DesktopSettings::default());
+        write_startup_theme(Some(root.path()), StartupTheme::Light).unwrap();
     }
 
     #[test]

@@ -32,6 +32,29 @@ fn set_checked_safe(item: &tauri::menu::CheckMenuItem<tauri::Wry>, checked: bool
     }
 }
 
+pub(crate) fn refresh_account_settings(app: &AppHandle) {
+    let Some(tray) = app.try_state::<TrayMenuState>() else {
+        return;
+    };
+    let settings = app.state::<DesktopSettingsCache>().get();
+    set_checked_safe(
+        &tray.silent_launch_item,
+        settings.silent_launch,
+        actions::TRAY_MENU_SILENT_LAUNCH,
+    );
+    #[cfg(not(windows))]
+    set_checked_safe(
+        &tray.close_behavior_item,
+        settings.close_to_tray,
+        actions::TRAY_MENU_CLOSE_TO_TRAY,
+    );
+    set_checked_safe(
+        &tray.plugin_ui_extensions_item,
+        settings.plugin_ui_extensions_enabled,
+        actions::TRAY_MENU_PLUGIN_UI_EXTENSIONS,
+    );
+}
+
 fn persist_bool_setting_and_update_tray(
     app_handle: &AppHandle,
     key: desktop_settings::DesktopSettingKey,
@@ -213,9 +236,11 @@ pub fn handle_tray_menu_event(app_handle: &AppHandle, menu_id: &str) {
 
             let app_handle_cloned = app_handle.clone();
             tauri::async_runtime::spawn(async move {
-                let result =
-                    restart_backend_flow::run_restart_backend_task(app_handle_cloned.clone(), None)
-                        .await;
+                let result = restart_backend_flow::run_restart_backend_task(
+                    app_handle_cloned.clone(),
+                    restart_backend_flow::RestartRequest::Backend(None),
+                )
+                .await;
                 if result.ok {
                     append_restart_log("backend restarted from tray menu");
                     if let Err(error) = ui_dispatch::run_on_main_thread_dispatch(

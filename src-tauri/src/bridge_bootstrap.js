@@ -40,6 +40,7 @@
     GET_APP_UPDATE_CHANNEL: 'desktop_bridge_get_app_update_channel',
     SET_APP_UPDATE_CHANNEL: 'desktop_bridge_set_app_update_channel',
     RESTART_BACKEND: 'desktop_bridge_restart_backend',
+    SWITCH_ACCOUNT: 'desktop_bridge_switch_account',
     STOP_BACKEND: 'desktop_bridge_stop_backend',
     PICK_DIRECTORY: 'desktop_bridge_pick_directory',
     GET_PLUGIN_UI_EXTENSIONS: 'desktop_bridge_get_plugin_ui_extensions',
@@ -181,7 +182,7 @@
           },
         );
         if (!source.trim()) throw new Error('script is empty');
-        if (state.loadedPlugins.has(plugin)) return;
+        if (readToken() !== token || state.loadedPlugins.has(plugin)) return;
 
         const script = document.createElement('script');
         script.textContent = source;
@@ -320,6 +321,10 @@
     };
 
     if (!state.listenerInstalled && typeof window.addEventListener === 'function') {
+      // A script loaded into the main document retains access until navigation.
+      window.addEventListener('haulbot-auth-session', () => {
+        if (state.loadedPlugins.size && !readToken()) window.location.reload();
+      });
       window.addEventListener('message', (event) => {
         void handleMessage(event).catch((error) => {
           warn('plugin UI extension authorization response failed', error);
@@ -1138,6 +1143,10 @@
       return invokeBridge(BRIDGE_COMMANDS.RESTART_BACKEND, {
         authToken: normalizedToken
       });
+    },
+    switchAccount: async (requestId) => {
+      if (window.top !== window) return { ok: false, reason: 'failed' };
+      return invokeBridge(BRIDGE_COMMANDS.SWITCH_ACCOUNT, { requestId });
     },
     stopBackend: () => invokeBridge(BRIDGE_COMMANDS.STOP_BACKEND),
     setWindowTheme: (theme) =>

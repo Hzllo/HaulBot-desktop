@@ -296,7 +296,7 @@ impl BackendState {
         }
     }
 
-    fn stop_backend_for_restart_flow(&self) -> Result<(), String> {
+    pub(crate) fn stop_backend_for_restart_flow(&self) -> Result<(), String> {
         // Remember which PID to confirm before spawning. The tracked handle wins; when it
         // is already gone it was reaped after an earlier exit, and the PID recorded at
         // spawn time is the one that must still be proven gone.
@@ -359,7 +359,7 @@ impl BackendState {
         app: &AppHandle,
         plan: &LaunchPlan,
     ) -> Result<(), String> {
-        self.start_backend_process(app, plan)?;
+        self.start_backend_process(app, plan, None)?;
         self.wait_for_backend(plan)
     }
 
@@ -370,10 +370,6 @@ impl BackendState {
     ) -> Result<(), String> {
         append_restart_log("backend restart requested");
 
-        let _spawn_guard = AtomicFlagGuard::try_set(&self.is_spawning)
-            .ok_or_else(|| "Backend action already in progress.".to_string())?;
-        let _restart_guard = AtomicFlagGuard::try_set(&self.is_restarting)
-            .ok_or_else(|| "Backend action already in progress.".to_string())?;
         let plan = self.resolve_launch_plan(app)?;
         let has_managed_backend = self.has_managed_backend()?;
         let strategy = self.restart_strategy(&plan, has_managed_backend);

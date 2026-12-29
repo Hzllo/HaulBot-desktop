@@ -14,11 +14,12 @@ use std::os::windows::process::CommandExt;
 
 use serde::Deserialize;
 use serde_json::Value;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::{
-    append_desktop_log, backend_path_override, build_debug_command, launch_plan, logging,
-    runtime_paths, BackendState, BACKEND_LOG_MAX_BYTES, DEFAULT_SHELL_LOCALE, LOG_BACKUP_COUNT,
+    append_desktop_log, backend::account, backend_path_override, build_debug_command, launch_plan,
+    logging, runtime_paths, BackendState, DesktopSettingsCache, BACKEND_LOG_MAX_BYTES,
+    DEFAULT_SHELL_LOCALE, LOG_BACKUP_COUNT,
 };
 #[cfg(target_os = "windows")]
 use crate::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW};
@@ -374,6 +375,74 @@ fn is_local_dashboard_host(host: &str) -> bool {
 }
 
 impl BackendState {
+    fn reset_local_data(&self, plan: &crate::LaunchPlan, root: &Path) -> Result<(), String> {
+        let launcher = plan.args.first().ok_or("Missing packaged launcher.")?;
+        let mut command = Command::new(&plan.cmd);
+        command
+            .arg("-I")
+            .arg(launcher)
+            .arg("--reset-local-data")
+            .current_dir(root)
+            .env(crate::ASTRBOT_ROOT_ENV, root)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        command.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP);
+        mark_as_desktop_managed(&mut command, true);
+        sanitize_packaged_python_environment(&mut command, append_desktop_log);
+        // Track the reset like any managed child so quitting can stop it.
+        let start = std::time::Instant::now();
+        let timeout = crate::backend::runtime::backend_wait_timeout(true);
+        self.spawn_backend_command(
+            &mut command,
+            plan,
+            #[cfg(test)]
+            || {},
+        )?
+        .ok_or("Backend already running during local data reset.")?;
+        let status = loop {
+            let mut slot = self
+                .child
+                .lock()
+                .map_err(|_| "Backend process lock poisoned.")?;
+            let child = slot.as_mut().ok_or("Local data reset was interrupted.")?;
+            if let Some(status) = child
+                .try_wait()
+                .map_err(|error| format!("Could not poll data reset: {error}"))?
+            {
+                *slot = None;
+                break status;
+            }
+            drop(slot);
+            if start.elapsed() >= timeout {
+                self.stop_backend()?;
+                return Err("Local data reset timed out.".into());
+            }
+            thread::sleep(Duration::from_millis(
+                crate::BACKEND_EXIT_CONFIRM_POLL_INTERVAL_MS,
+            ));
+        };
+        let stage = match status.code() {
+            Some(0) => "complete",
+            Some(10) => "database",
+            Some(11) => "credentials",
+            Some(12) => "files",
+            Some(13) => "validation",
+            _ => "launcher",
+        };
+        append_desktop_log(&format!(
+            "local data reset stage={stage} status={status} elapsed_ms={}",
+            start.elapsed().as_millis()
+        ));
+        if !status.success() {
+            return Err(format!(
+                "Local data reset failed ({stage}). Quit HaulBot and try again."
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn resolve_launch_plan(&self, app: &AppHandle) -> Result<crate::LaunchPlan, String> {
         if let Some(custom_cmd) = env::var("ASTRBOT_BACKEND_CMD")
             .ok()
@@ -396,6 +465,7 @@ impl BackendState {
         &self,
         app: &AppHandle,
         plan: &crate::LaunchPlan,
+        switch: Option<&str>,
     ) -> Result<(), String> {
         if self
             .child
@@ -429,6 +499,29 @@ impl BackendState {
                         error
                     )
                 })?;
+            }
+        }
+
+        if let Some(root) = account::managed_root(
+            plan.packaged_mode,
+            plan.root_dir.as_deref(),
+            runtime_paths::default_packaged_root_dir().as_deref(),
+        ) {
+            let reset = account::prepare(root, switch, || {
+                app.get_webview_window("main")
+                    .ok_or("Missing main WebView during local data reset.")?
+                    .clear_all_browsing_data()
+                    .map_err(|error| format!("Failed to clear WebView data: {error}"))?;
+                self.set_restart_auth_token(None);
+                app.state::<DesktopSettingsCache>()
+                    .reset_local_data(|| self.reset_local_data(plan, root))
+            })?;
+            if reset {
+                crate::ui_dispatch::run_on_main_thread_dispatch(
+                    app,
+                    "refresh account settings",
+                    crate::tray::menu_handler::refresh_account_settings,
+                )?;
             }
         }
 
@@ -623,6 +716,60 @@ mod tests {
     ];
 
     #[test]
+    #[cfg(unix)]
+    fn reset_uses_the_isolated_launcher_and_reaps_the_helper_before_startup() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let _guard = EnvGuard::save(&["ASTRBOT_DESKTOP_LOG_PATH"]);
+        let log_path = root.path().join("desktop.log");
+        env::set_var("ASTRBOT_DESKTOP_LOG_PATH", &log_path);
+        let launcher = root.path().join("test launcher");
+        fs::write(
+            &launcher,
+            r#"#!/bin/sh
+test "$#" = 3 && test "$1" = "-I" && test "$2" = "launch_backend.py" &&
+test "$3" = "--reset-local-data" && test "$ASTRBOT_DESKTOP_CLIENT" = "1" &&
+test "$ASTRBOT_DESKTOP_MANAGED" = "1" && test "$ASTRBOT_ROOT" -ef . &&
+test -z "$PYTHONHOME" && test -z "$PYTHONPATH"
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&launcher, fs::Permissions::from_mode(0o700)).unwrap();
+        let plan = crate::LaunchPlan {
+            cmd: launcher.to_string_lossy().into_owned(),
+            args: vec![
+                "launch_backend.py".into(),
+                "--webui-dir".into(),
+                "webui".into(),
+            ],
+            cwd: root.path().to_owned(),
+            root_dir: Some(root.path().to_owned()),
+            webui_dir: None,
+            webui_cache_version: None,
+            packaged_core_version: None,
+            packaged_webui_index_sha256: None,
+            packaged_webui_entry_digests: None,
+            startup_heartbeat_path: None,
+            packaged_mode: true,
+        };
+        let state = crate::BackendState::default();
+        state.reset_local_data(&plan, root.path()).unwrap();
+        assert!(state.tracked_child_pid().is_none());
+        fs::write(
+            &launcher,
+            "#!/bin/sh\necho reset-private-data >&2\nexit 11\n",
+        )
+        .unwrap();
+        let error = state.reset_local_data(&plan, root.path()).unwrap_err();
+        assert!(error.contains("credentials") && !error.contains("reset-private-data"));
+        let log = fs::read_to_string(log_path).unwrap();
+        assert!(log.contains("stage=credentials") && !log.contains("reset-private-data"));
+        assert!(state.tracked_child_pid().is_none());
+        state.mark_quitting();
+        assert!(state.reset_local_data(&plan, root.path()).is_err());
+    }
+
+    #[test]
     fn spawn_backend_command_coordinates_with_exit_cleanup() {
         use crate::{lifecycle::cleanup, BackendState, LaunchPlan};
 
@@ -785,27 +932,25 @@ mod tests {
             .map(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
     }
 
-    struct DashboardEnvGuard {
-        saved: [Option<OsString>; 6],
+    struct EnvGuard {
+        _lock: std::sync::MutexGuard<'static, ()>,
+        saved: Vec<(&'static str, Option<OsString>)>,
     }
 
-    impl DashboardEnvGuard {
-        fn new() -> Self {
+    impl EnvGuard {
+        fn save(keys: &[&'static str]) -> Self {
             Self {
-                saved: DASHBOARD_ENV_KEYS.map(env::var_os),
-            }
-        }
-
-        fn clear() {
-            for key in DASHBOARD_ENV_KEYS {
-                env::remove_var(key);
+                _lock: ENV_TEST_LOCK
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner()),
+                saved: keys.iter().map(|&key| (key, env::var_os(key))).collect(),
             }
         }
     }
 
-    impl Drop for DashboardEnvGuard {
+    impl Drop for EnvGuard {
         fn drop(&mut self) {
-            for (key, value) in DASHBOARD_ENV_KEYS.iter().zip(self.saved.iter()) {
+            for (key, value) in &self.saved {
                 match value {
                     Some(value) => env::set_var(key, value),
                     None => env::remove_var(key),
@@ -818,12 +963,10 @@ mod tests {
     where
         F: FnOnce(),
     {
-        let _lock = ENV_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let _guard = DashboardEnvGuard::new();
-
-        DashboardEnvGuard::clear();
+        let _guard = EnvGuard::save(&DASHBOARD_ENV_KEYS);
+        for key in DASHBOARD_ENV_KEYS {
+            env::remove_var(key);
+        }
         test();
     }
 

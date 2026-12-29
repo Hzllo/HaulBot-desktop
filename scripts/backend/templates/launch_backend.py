@@ -292,12 +292,29 @@ def main() -> None:
     configure_windows_dll_search_path()
     preload_windows_runtime_dlls()
     configure_windows_safe_default_ssl_context()
-    start_startup_heartbeat()
     configure_runtime_core_lock_path()
     configure_embedding_resource_paths()
 
     sys.path.insert(0, str(APP_DIR))
+    if sys.argv[1:] == ["--reset-local-data"]:
+        import sqlite3
 
+        from astrbot.utils.local_account import reset_local_data
+
+        # backend/launch.rs receives only the failure stage, never private details.
+        try:
+            reset_local_data()
+        except sqlite3.Error:
+            raise SystemExit(10) from None
+        except RuntimeError:
+            raise SystemExit(11) from None
+        except OSError:
+            raise SystemExit(12) from None
+        except ValueError:
+            raise SystemExit(13) from None
+        return
+
+    start_startup_heartbeat()
     main_file = APP_DIR / "main.py"
     if not main_file.is_file():
         raise FileNotFoundError(f"Backend entrypoint not found: {main_file}")

@@ -33,6 +33,30 @@ pub struct PluginUiExtensionDialogTexts {
     pub deny: &'static str,
 }
 
+pub(crate) struct AccountSwitchDialogTexts {
+    pub title: &'static str,
+    pub message: &'static str,
+    pub cancel: &'static str,
+    pub erase: &'static str,
+}
+
+pub(crate) fn account_switch_dialog_texts(locale: &str) -> AccountSwitchDialogTexts {
+    if locale == "en-US" {
+        return AccountSwitchDialogTexts {
+            title: "Switch HaulBot accounts?",
+            message: "Another account has data on this computer. Switching permanently deletes local HaulBot data and authorizations, including workspaces, backups and logs. External files and cloud data are kept.",
+            cancel: "Cancel",
+            erase: "Delete and switch",
+        };
+    }
+    AccountSwitchDialogTexts {
+        title: "确认切换 HaulBot 账号？",
+        message: "本机已有其他账号的数据。切换账号将永久清空 HaulBot 的本机数据与授权，包括应用内工作区、备份和日志。外部文件和云端数据会保留。",
+        cancel: "取消",
+        erase: "清空并切换",
+    }
+}
+
 pub fn shell_texts_for_locale(locale: &str) -> ShellTexts {
     if locale == "en-US" {
         return ShellTexts {
@@ -308,6 +332,16 @@ mod tests {
             "清除插件界面授权"
         );
         assert_eq!(texts.tray_quit, "退出");
+    }
+
+    #[test]
+    fn account_switch_dialog_explains_irreversible_local_deletion() {
+        let en = account_switch_dialog_texts("en-US");
+        assert!(en.message.contains("permanently deletes"));
+        assert_eq!((en.cancel, en.erase), ("Cancel", "Delete and switch"));
+        let zh = account_switch_dialog_texts("zh-CN");
+        assert!(zh.message.contains("永久清空"));
+        assert_eq!((zh.cancel, zh.erase), ("取消", "清空并切换"));
     }
 
     #[test]

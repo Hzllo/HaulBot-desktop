@@ -55,6 +55,7 @@ dependencies = [
  "dunce",
  "home",
  "reqwest",
+ "rfd",
  "semver",
  "serde",
  "serde_json",
