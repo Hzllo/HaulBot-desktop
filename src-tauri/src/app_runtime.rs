@@ -417,6 +417,7 @@ pub(crate) fn run() {
         .manage(crate::install_link::InstallLinkState::default())
         .manage(Mutex::new(startup_task::StartupPage::default()))
         .manage(bridge::desktop::StartupThemeWrites::default())
+        .manage(bridge::updater::DesktopUpdates::default())
         .manage(DesktopSettingsCache::new(settings))
         .manage(bridge::plugin_ui_extensions::PluginUiExtensionRuntimeState::default())
         .invoke_handler(tauri::generate_handler![
@@ -440,6 +441,7 @@ pub(crate) fn run() {
             crate::bridge::commands::desktop_bridge_toggle_maximize_window,
             crate::bridge::commands::desktop_bridge_close_window,
             crate::bridge::commands::desktop_bridge_check_app_update,
+            crate::bridge::commands::desktop_bridge_download_app_update,
             crate::bridge::commands::desktop_bridge_install_app_update
         ])
         .build(context)

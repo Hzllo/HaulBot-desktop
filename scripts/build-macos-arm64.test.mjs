@@ -90,7 +90,7 @@ for (const [failure, buildEnvironment] of [['', 'prod'], ['', 'test'], ['convert
         const expected = failure === 'convert' ? ['create', 'convert'] : ['create', 'convert', 'verify'];
         assert.deepEqual((await readFile(path.join(root, 'dmg-commands'), 'utf8')).trim().split('\n'), expected);
         await assert.rejects(readFile(path.join(root, 'build-recorded')), { code: 'ENOENT' });
-        await assert.rejects(readFile(path.join(root, 'dist/HaulBot_4.30.4_build2_macos_arm64.dmg.sha256')), { code: 'ENOENT' });
+        await assert.rejects(readFile(path.join(root, 'dist/HaulBot_4.30.4_macos_arm64.dmg.sha256')), { code: 'ENOENT' });
         return;
       }
       assert.equal(result.status, 0, result.stderr);
@@ -102,10 +102,10 @@ for (const [failure, buildEnvironment] of [['', 'prod'], ['', 'test'], ['convert
       const archives = await readFile(path.join(root, 'source-archives'), 'utf8');
       assert.ok(archives.includes(`dist/HaulBot-core-source${suffix}.zip`));
       assert.ok(archives.includes(`dist/HaulBot-desktop-source${suffix}.zip`));
-      const artifact = `dist/HaulBot_4.30.4_build2${suffix}_macos_arm64.dmg`;
+      const artifact = `dist/HaulBot_4.30.4${suffix}_macos_arm64.dmg`;
       assert.equal(await readFile(path.join(root, artifact), 'utf8'), 'compacted\n');
       const digest = createHash('sha256').update('compacted\n').digest('hex');
-      assert.equal(await readFile(path.join(root, `${artifact}.sha256`), 'utf8'), `${digest}  ${artifact}\n`);
+      assert.equal(await readFile(path.join(root, `${artifact}.sha256`), 'utf8'), `${digest}  ${path.basename(artifact)}\n`);
       await readFile(path.join(root, 'build-recorded'));
     } finally {
       await rm(root, { recursive: true, force: true });

@@ -16,7 +16,7 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
     description: 'Fixed installer environment', required: true, default: 'prod', type: 'choice', options: ['prod', 'test'],
   });
   assert.equal(workflow.permissions.contents, 'read');
-  assert.deepEqual(Object.keys(workflow.jobs), ['resolve-core', 'build']);
+  assert.deepEqual(Object.keys(workflow.jobs), ['resolve-core', 'build', 'release']);
   const resolve = workflow.jobs['resolve-core'];
   assert.equal(resolve.outputs.core_commit, '${{ steps.core.outputs.core_commit }}');
   assert.ok(resolve.steps.some(step => step.run?.includes('node scripts/resolve-build-source.mjs')));
@@ -50,5 +50,27 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
   assert.equal(job.env.GITHUB_TOKEN, undefined);
   assert.ok(job.steps.some(step => step.uses?.startsWith('actions/upload-artifact@')));
   assert.equal(job.steps.find(step => step.uses?.startsWith('actions/upload-artifact@')).with.name, "HaulBot-${{ matrix.platform }}${{ inputs.build_env == 'test' && '-test' || '' }}-trial");
-  assert.ok(!JSON.stringify(workflow).includes('gh release'));
+  assert.ok(!JSON.stringify(job).includes('gh release'));
+});
+
+test('only explicitly selected production builds from master publish both artifacts to the built commit', async () => {
+  const workflow = parse(await readFile('.github/workflows/build-desktop-tauri.yml', 'utf8'));
+  const publish = workflow.on.workflow_dispatch.inputs.publish_release;
+  assert.equal(publish.type, 'boolean');
+  assert.equal(publish.default, false);
+  const { release } = workflow.jobs;
+  assert.equal(release.if, "github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/master' && inputs.build_env == 'prod' && inputs.core_ref == 'master'");
+  assert.deepEqual(release.needs, ['resolve-core', 'build']);
+  assert.deepEqual(release.permissions, { contents: 'write' });
+  assert.equal(workflow.jobs.build.permissions, undefined);
+  const download = release.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
+  assert.deepEqual(download.with, { pattern: 'HaulBot-*-trial', path: '${{ runner.temp }}/haulbot-artifacts' });
+  const stage = release.steps.find(step => step.id === 'stage');
+  assert.equal(stage.env.CORE_COMMIT, '${{ needs.resolve-core.outputs.core_commit }}');
+  assert.ok(stage.run.includes('prepare-release.py "$RUNNER_TEMP/haulbot-artifacts" "$CORE_COMMIT" "$GITHUB_SHA"'));
+  const publishStep = release.steps.at(-1);
+  assert.equal(publishStep.env.TAG, '${{ steps.stage.outputs.tag }}');
+  assert.ok(publishStep.run.includes('git/matching-refs/tags/$TAG'));
+  assert.ok(publishStep.run.includes('gh release create "$TAG" "$artifacts"/release/* --target "$GITHUB_SHA"'));
+  assert.ok(publishStep.run.includes('--notes-file "$artifacts/notes.md"'));
 });

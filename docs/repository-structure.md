@@ -57,10 +57,12 @@
     - desktop bridge IPC 命令定义与返回结构收敛，含 shell locale / updater 相关入口。
   - `bridge/origin_policy.rs`
     - bridge 注入来源判定（同源/loopback/端口策略）。
+  - `bridge/updater.rs`
+    - 按需查询 HaulBot GitHub Releases，匹配与校验完整安装包。
   - `bridge/updater_messages.rs`
     - updater 文案、默认手动下载 URL 与 manual-download 原因组装。
   - `bridge/updater_types.rs`
-    - updater 检查/安装/通道 IPC 返回结构与映射 helper。
+    - updater 检查/下载/安装/通道 IPC 返回结构与映射 helper。
 - `backend/`
   - backend 子系统目录。
   - `backend/config.rs`

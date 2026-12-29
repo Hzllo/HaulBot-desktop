@@ -10,7 +10,7 @@ The Windows trial is unsigned; the Mac trial is ad-hoc signed and not Apple nota
 
 Data and logs live under ~/.haulbot. HaulBot does not import or overwrite ~/.astrbot. The default WebUI is local at 127.0.0.1:6185; stop or reconfigure another application occupying this port.
 
-Updates are manual: obtain a complete HaulBot installer from your installation source, back up ~/.haulbot, quit the app, replace it and restart. The first trial is delivered locally; no GitHub Release is published automatically. [Our download source](https://github.com/Hzllo/HaulBot-desktop/releases) may have no published assets yet. HaulBot never downloads official AstrBot updates or uses its updater signing key.
+Choose **Options → Update HaulBot** to check [HaulBot Releases](https://github.com/Hzllo/HaulBot-desktop/releases) for a newer stable version. The desktop app can download the matching installer to Downloads and verify its SHA-256 digest. Back up `~/.haulbot`, quit HaulBot and install manually. Test builds are distributed separately. Startup never polls for releases.
 
 ## Build installers
 
@@ -26,7 +26,7 @@ By default, builds fetch Hzllo/AstrBot master into vendor/AstrBot and freeze its
 
 The default BGE GGUF model, both platform inference wheels and their license cards are checked into [third_party/embedding](third_party/embedding/). Packaging reads these files locally and verifies their pinned SHA-256; missing or changed files fail the build. Other build dependencies still use their existing package managers.
 
-Output under dist/: installer, SHA-256, the exact Core/Desktop source archives and a build record with versions, commits, dependencies and signing status. CI builds are manual and only upload artifacts; requirement changes to the packaging workflow itself run a syntax check. CI cannot publish releases or poll upstream tags.
+The `dist/` folder contains the installer, SHA-256 checksum, Core and Desktop source archives and a build record with the product version, commits, dependencies and signing status. Manual builds upload Actions artifacts by default. On `master`, selecting `publish_release` for a production build of Core `master` publishes both verified installers and corresponding sources to GitHub. See [CI and releases](docs/development.md#ci-与发行).
 
 Native application and installer icons use the original white rounded square artwork. UI and startup marks use the supplied ICO, which is at most 64×64, and preserve its square canvas. Artwork is kept under branding/ and src-tauri/icons/.
 

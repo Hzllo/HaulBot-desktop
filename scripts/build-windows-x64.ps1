@@ -34,7 +34,6 @@ $env:HAULBOT_BUILD_ENV = $source.buildEnvironment
 $environmentSuffix = if ($env:HAULBOT_BUILD_ENV -eq 'test') { '_test' } else { '' }
 $env:ASTRBOT_DESKTOP_TARGET_ARCH = 'x64'
 $env:ASTRBOT_DISABLE_METRICS = '1'
-$env:ASTRBOT_DESKTOP_RELEASE_BASE_URL = 'https://github.com/Hzllo/HaulBot-desktop/releases'
 $pythonBin = if ($env:PYTHON) { $env:PYTHON } else { 'python' }
 
 if ((Get-Content -Raw package.json | ConvertFrom-Json).version -ne $source.coreVersion) {
@@ -75,7 +74,7 @@ $installers = @(Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/b
 if ($installers.Count -ne 1) {
     throw 'Expected exactly one NSIS installer; clean stale build outputs before rebuilding.'
 }
-$artifactName = "HaulBot_$($source.coreVersion)_build2${environmentSuffix}_windows_x64_setup.exe"
+$artifactName = "HaulBot_$($source.coreVersion)${environmentSuffix}_windows_x64_setup.exe"
 $artifact = Join-Path $root "dist/$artifactName"
 Copy-Item $installers[0].FullName $artifact -Force
 $digest = (Get-FileHash $artifact -Algorithm SHA256).Hash.ToLowerInvariant()

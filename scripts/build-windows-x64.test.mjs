@@ -104,7 +104,7 @@ try {
         assert.equal(archives[0].at(-1), 'a'.repeat(40));
         assert.equal(archives[1].at(-1), 'b'.repeat(40));
         const suffix = scenario === 'test-success' ? '_test' : '';
-        const installer = `dist/HaulBot_4.30.4_build2${suffix}_windows_x64_setup.exe`;
+        const installer = `dist/HaulBot_4.30.4${suffix}_windows_x64_setup.exe`;
         assert.equal(await readFile(path.join(root, installer), 'utf8'), 'installer');
         assert.match(await readFile(path.join(root, `${installer}.sha256`), 'utf8'), /^[0-9a-f]{64}  HaulBot_/);
         await readFile(path.join(root, `dist/HaulBot-core-source${suffix}.zip`));

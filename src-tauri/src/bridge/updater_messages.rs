@@ -1,6 +1,6 @@
 pub(crate) const DESKTOP_UPDATER_MANUAL_DOWNLOAD_REASON: &str =
     "HaulBot uses full installers for updates. Download the current package from the HaulBot distribution, quit HaulBot, and replace the application.";
-const DESKTOP_UPDATER_MANUAL_DOWNLOAD_URL: &str =
+pub(super) const DESKTOP_UPDATER_MANUAL_DOWNLOAD_URL: &str =
     "https://github.com/Hzllo/HaulBot-desktop/releases";
 
 pub(crate) fn resolve_desktop_manual_download_url() -> String {

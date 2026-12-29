@@ -63,7 +63,8 @@ runpy.run_path(sys.argv[0], run_name='__main__')
       });
       assert.equal(result.status, 0, result.stderr);
       const record = JSON.parse(await readFile(path.join(root, buildEnvironment === 'test' ? 'dist/build-record_test.json' : 'dist/build-record.json'), 'utf8'));
-      assert.equal(record.build, 2);
+      assert.equal(record.version, '4.30.4');
+      assert.equal(record.build, undefined);
       assert.equal(record.environment, buildEnvironment);
       assert.deepEqual(record.officialKnowledgeBase, {
         name: '官方知识库', path: 'app/astrbot/core/knowledge_base/official_documents',

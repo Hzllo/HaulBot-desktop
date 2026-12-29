@@ -86,6 +86,9 @@ function runBootstrap(source, sharedState = {}) {
         if (command === 'desktop_bridge_install_app_update' && sharedState.install) {
           return sharedState.install();
         }
+        if (command === 'desktop_bridge_download_app_update') {
+          return sharedState.download();
+        }
         if (command === 'plugin:event|listen') {
           throw new Error('event bridge is not configured in this test');
         }
@@ -337,6 +340,40 @@ test('bridge bootstrap exposes a repair install action through the desktop bridg
     runtime.invocations.at(-1)?.command,
     'desktop_bridge_open_repair_install',
   );
+});
+
+test('update checks are on demand and downloads pass only the version and clean up progress listeners', async () => {
+  const source = await readFile(bootstrapPath, 'utf8');
+  for (const failure of [false, true]) {
+    let emit;
+    let removed = 0;
+    const runtime = runBootstrap(source, {
+      event: { listen(name, listener) {
+        if (name === 'astrbot://app-update-progress') {
+          emit = listener;
+          return () => { removed += 1; };
+        }
+      } },
+      download() {
+        emit({ payload: 38 });
+        if (failure) throw 'checksum';
+        return { ok: true, path: 'Downloads/HaulBot.dmg' };
+      },
+    });
+    assert.equal(runtime.invocations.some(({ command }) => command.includes('app_update')), false);
+    const updater = runtime.window.astrbotAppUpdater;
+    await updater.checkForAppUpdate();
+    assert.equal(runtime.invocations.at(-1).command, 'desktop_bridge_check_app_update');
+    const progress = [];
+    const result = await updater.downloadAppUpdate('4.30.10', value => progress.push(value));
+    const download = runtime.invocations.at(-1);
+    assert.equal(download.command, 'desktop_bridge_download_app_update');
+    assert.deepEqual({ ...download.payload }, { version: '4.30.10' });
+    assert.deepEqual(progress, [38]);
+    assert.equal(removed, 1);
+    assert.equal(result.ok, !failure);
+    if (failure) assert.equal(result.reason, 'checksum');
+  }
 });
 
 test('manual installation preserves the native refusal without progress subscriptions', async () => {

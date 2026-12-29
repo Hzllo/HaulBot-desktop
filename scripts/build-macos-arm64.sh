@@ -39,7 +39,6 @@ if [ "$(node -p 'require("./package.json").version')" != "$ASTRBOT_DESKTOP_VERSI
   echo 'Sync Desktop version with the selected Core and commit before packaging.' >&2
   exit 1
 fi
-export ASTRBOT_DESKTOP_RELEASE_BASE_URL=https://github.com/Hzllo/HaulBot-desktop/releases
 stage prepare-resources pnpm run prepare:resources
 if [ "$(git rev-parse HEAD)" != "$desktop_commit" ] ||
    [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
@@ -88,12 +87,12 @@ staging="$(mktemp -d "${TMPDIR:-/tmp}/haulbot-dmg.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 stage stage-application ditto "$app" "$staging/HaulBot.app"
 ln -s /Applications "$staging/Applications"
-artifact="dist/HaulBot_${ASTRBOT_DESKTOP_VERSION}_build2${environment_suffix}_macos_arm64.dmg"
+artifact="dist/HaulBot_${ASTRBOT_DESKTOP_VERSION}${environment_suffix}_macos_arm64.dmg"
 stage create-dmg hdiutil create -volname HaulBot -srcfolder "$staging" -ov -format UDZO "$artifact"
 stage compact-dmg hdiutil convert "$artifact" -format UDZO -tasks 1 -o "$staging/HaulBot.dmg"
 stage verify-dmg hdiutil verify "$staging/HaulBot.dmg"
 mv "$staging/HaulBot.dmg" "$artifact"
-shasum -a 256 "$artifact" > "$artifact.sha256"
+(cd dist && shasum -a 256 "${artifact##*/}" > "${artifact##*/}.sha256")
 stage archive-core git -C "$ASTRBOT_SOURCE_DIR" archive --format=zip --prefix=HaulBot-core/ -o "$PWD/dist/HaulBot-core-source${environment_suffix}.zip" "$core_commit"
 stage archive-desktop git archive --format=zip --prefix=HaulBot-desktop/ -o "$PWD/dist/HaulBot-desktop-source${environment_suffix}.zip" "$desktop_commit"
 node scripts/build-stage.mjs summarize

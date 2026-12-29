@@ -2,7 +2,7 @@ use std::{
     path::PathBuf,
     process::{Command, Stdio},
 };
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use url::Url;
 
@@ -10,9 +10,10 @@ use crate::bridge::plugin_ui_extensions::{
     decide_plugin_ui_extension_request, PluginUiExtensionDecision, PluginUiExtensionGrantResult,
     PluginUiExtensionRuntimeState, PluginUiExtensionsBridgeState,
 };
+use crate::bridge::updater::DesktopUpdates;
 use crate::bridge::updater_messages::resolve_desktop_manual_download_url;
 use crate::bridge::updater_types::{
-    manual_download_channel_result, manual_download_check_result, manual_download_install_result,
+    manual_download_channel_result, manual_download_install_result, DesktopAppDownloadResult,
     DesktopAppUpdateChannelResult, DesktopAppUpdateCheckResult, DesktopAppUpdateResult,
 };
 use crate::desktop_settings::{self, StartupTheme};
@@ -496,9 +497,42 @@ pub(crate) fn desktop_bridge_set_app_update_channel(
 
 #[tauri::command]
 pub(crate) async fn desktop_bridge_check_app_update(
-    app_handle: AppHandle,
-) -> DesktopAppUpdateCheckResult {
-    manual_download_check_result(&app_handle.package_info().version.to_string())
+    webview: tauri::Webview,
+) -> Result<DesktopAppUpdateCheckResult, &'static str> {
+    if !is_main_dashboard(&webview) {
+        return Err("forbidden");
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        webview
+            .state::<DesktopUpdates>()
+            .check(&webview.app_handle().package_info().version)
+    })
+    .await
+    .map_err(|_| "checkFailed")?
+}
+
+#[tauri::command]
+pub(crate) async fn desktop_bridge_download_app_update(
+    webview: tauri::Webview,
+    version: String,
+) -> Result<DesktopAppDownloadResult, &'static str> {
+    if !is_main_dashboard(&webview) {
+        return Err("forbidden");
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let directory = webview.path().download_dir().map_err(|_| "saveFailed")?;
+        webview
+            .state::<DesktopUpdates>()
+            .download(&version, &directory, |percent| {
+                let _ = webview.emit_to(
+                    tauri::EventTarget::webview(webview.label()),
+                    "astrbot://app-update-progress",
+                    percent,
+                );
+            })
+    })
+    .await
+    .map_err(|_| "saveFailed")?
 }
 
 #[tauri::command]

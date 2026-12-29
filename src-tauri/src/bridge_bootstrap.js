@@ -47,6 +47,7 @@
     OPEN_EXTERNAL_URL: 'desktop_bridge_open_external_url',
     OPEN_REPAIR_INSTALL: 'desktop_bridge_open_repair_install',
     CHECK_APP_UPDATE: 'desktop_bridge_check_app_update',
+    DOWNLOAD_APP_UPDATE: 'desktop_bridge_download_app_update',
     INSTALL_APP_UPDATE: 'desktop_bridge_install_app_update',
     SET_STARTUP_THEME: 'desktop_bridge_set_startup_theme',
     SET_WINDOW_THEME: 'desktop_bridge_set_window_theme',
@@ -1175,6 +1176,25 @@
         channel: typeof channel === 'string' ? channel : String(channel ?? ''),
       }),
     checkForAppUpdate: () => invokeBridge(BRIDGE_COMMANDS.CHECK_APP_UPDATE),
+    downloadAppUpdate: async (version, onProgress) => {
+      let unlisten;
+      if (typeof onProgress === 'function') {
+        try {
+          unlisten = await createEventListener('astrbot://app-update-progress', (event) => onProgress(event.payload));
+        } catch (error) {
+          console.warn('Failed to listen for download progress', error);
+        }
+      }
+      try {
+        return await invokeBridge(BRIDGE_COMMANDS.DOWNLOAD_APP_UPDATE, { version });
+      } finally {
+        try {
+          await unlisten?.();
+        } catch (error) {
+          console.warn('Failed to remove download progress listener', error);
+        }
+      }
+    },
     installAppUpdate: () => invokeBridge(BRIDGE_COMMANDS.INSTALL_APP_UPDATE),
   };
 

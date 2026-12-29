@@ -20,7 +20,7 @@ with artifact.open("rb") as installer:
     artifact_sha256 = hashlib.file_digest(installer, "sha256").hexdigest()
 record = {
     "product": "HaulBot",
-    "build": 2,
+    "version": manifest["coreVersion"],
     "environment": os.environ.get("HAULBOT_BUILD_ENV", "prod"),
     "builtAt": datetime.now(UTC).isoformat(),
     "artifact": artifact.name,

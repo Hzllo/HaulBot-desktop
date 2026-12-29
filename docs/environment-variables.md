@@ -44,7 +44,6 @@
 | `ASTRBOT_SOURCE_GIT_REF` | 源仓库分支、tag 或提交 | 默认 `master`；安装包构建在开始时解析并固定实际 SHA |
 | `ASTRBOT_SOURCE_GIT_REF_IS_COMMIT` | 将 ref 明确标记为 commit | 默认关闭 |
 | `ASTRBOT_DESKTOP_VERSION` | 桌面版本号覆盖 | 默认读取源码 `pyproject.toml` |
-| `ASTRBOT_DESKTOP_RELEASE_BASE_URL` | dashboard release 跳转基地址 | 默认 `https://github.com/Hzllo/HaulBot-desktop/releases` |
 | `ASTRBOT_DESKTOP_STRICT_BRIDGE_EXPECTATIONS` | bridge 产物校验严格模式 | 默认关闭 |
 | `ASTRBOT_PBS_RELEASE` | python-build-standalone release | 默认 `20260211` |
 | `ASTRBOT_PBS_VERSION` | python-build-standalone Python 版本 | 默认 `3.12.12` |
@@ -117,4 +116,4 @@ Windows 对应路径通常为 `C:\Users\<用户名>\.haulbot\data\cmd_config.jso
 
 地址校验、双端占位命令及产物命名见 [test / prod 安装包](development.md#test--prod-安装包)。这三个变量与 Core 源码调试地址变量独立，`make clean-env` 会清理它们。
 
-一期不读取 updater 的 stable/nightly endpoint、官方 updater 公钥或 R2 配置。更新和修复安装都使用自有下载入口。原生自动更新模块由手动分发流程取代。
+更新与修复入口固定使用 `Hzllo/HaulBot-desktop` 的 GitHub Releases。桌面端在编译时读取 `HAULBOT_BUILD_ENV`，测试包不检查正式版。运行时无需 GitHub Token。

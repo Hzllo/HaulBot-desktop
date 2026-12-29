@@ -28,7 +28,7 @@ test('the build key follows source, lock/config, external assets, environment an
   const root = await mkdtemp(path.join(os.tmpdir(), 'haulbot-webui-key-'));
   try {
     const sourceDir = await sourceFixture(root);
-    const options = { sourceDir, coreVersion: '4.30.4', environment: { VITE_ASTRBOT_RELEASE_BASE_URL: 'https://example.test/one' }, toolVersions: { node: '24.13.0', pnpm: '10.28.2', platform: 'darwin', arch: 'arm64' } };
+    const options = { sourceDir, coreVersion: '4.30.4', environment: { VITE_HAULBOT_SHOW_PLUGIN_MARKET: '0' }, toolVersions: { node: '24.13.0', pnpm: '10.28.2', platform: 'darwin', arch: 'arm64' } };
     const key = await webuiBuildCacheKey(options);
     for (const relative of ['dashboard/src/main.js', 'dashboard/pnpm-lock.yaml', 'dashboard/vite.config.ts', 'astrbot/__init__.py', 'astrbot/core/utils/t2i/template/shiki_runtime.iife.js']) {
       const filename = path.join(sourceDir, relative);
@@ -38,7 +38,7 @@ test('the build key follows source, lock/config, external assets, environment an
       await writeFile(filename, original);
     }
     assert.notEqual(await webuiBuildCacheKey({ ...options, coreVersion: '4.30.0' }), key);
-    assert.notEqual(await webuiBuildCacheKey({ ...options, environment: { ...options.environment, VITE_ASTRBOT_RELEASE_BASE_URL: 'https://example.test/two' } }), key);
+    assert.notEqual(await webuiBuildCacheKey({ ...options, environment: { ...options.environment, VITE_HAULBOT_SHOW_PLUGIN_MARKET: '1' } }), key);
     for (const [name, value] of [['VITE_FIXTURE_COLOR', 'blue'], ['NODE_ENV', 'development'], ['NODE_OPTIONS', '--conditions=fixture']]) {
       assert.notEqual(await webuiBuildCacheKey({ ...options, environment: { ...options.environment, [name]: value } }), key, name);
     }

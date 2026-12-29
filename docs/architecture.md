@@ -72,14 +72,15 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 
 这一层保证退出和重启流程串行、可追踪、可降级。
 
-### 2.5 bridge 与手动分发
+### 2.5 bridge 与桌面更新
 
 - bridge/desktop.rs 与 bridge/commands.rs：Desktop Bridge 和本机能力调用。
 - bridge/plugin_ui_extensions.rs：插件界面权限与安全边界。
-- bridge/updater_messages.rs、bridge/updater_types.rs：手动下载说明和返回结构。
+- `bridge/updater.rs` 负责自有发行版检查、安装包选择、流式下载和 SHA-256 校验。
+- `bridge/updater_messages.rs` 和 `bridge/updater_types.rs` 保存手动安装说明和 IPC 返回结构。
 - desktop_state.rs：桌面偏好共用的数据路径。
 
-原生自动更新、进度和更新通道模块已删除。检查与安装命令只返回手动分发说明，不联网查询更新清单；修复入口打开自有 HaulBot 下载来源。
+用户从主窗口主动检查更新。安装命令继续拒绝自动安装，修复入口打开自有 HaulBot 下载页。
 
 ## 3. 共享状态与配置边界
 
@@ -94,7 +95,7 @@ backend 子系统对上提供统一的“后端可否管理、如何启动、何
 
 ### 3.2 更新来源
 
-一期只提供自有完整安装包。Tauri 配置不含官方 updater 公钥或端点，不产生自动更新资产，不支持 stable/nightly 切换。
+仅使用 `Hzllo/HaulBot-desktop` 的 GitHub Releases 完整安装包。Tauri 不生成自动更新资产，不提供 stable/nightly 切换。
 
 ### 3.3 资源与根目录解析
 
@@ -155,7 +156,10 @@ Rust 继续只托管一个 Core Child，不解析业务模型配置。包内模�
 
 ### 4.4 手动更新
 
-检查命令返回当前本地版本、manualDownloadRequired=true 和自有来源说明，不伪称已经查询最新版本。安装命令拒绝自动安装，修复安装命令打开自有下载页。WebUI 提供手动下载入口。
+1. 用户选择「更新 HaulBot」后，`desktop_bridge_check_app_update` 才匿名查询 `releases/latest`。测试包跳过查询。正式版必须匹配 `HaulBot vX.Y.Z` 和对应标签。未发布、无更新和请求失败分别处理。
+2. 只有更高版本才匹配当前平台的生产安装包。原生层保存本次选定的文件名、大小和 GitHub 资产的 SHA-256 摘要。只有主窗口的 Dashboard 可以检查和下载，下载请求只能传入已检查的版本号。
+3. `desktop_bridge_download_app_update` 在阻塞线程中将安装包分块写入系统下载目录的临时文件，通过 `astrbot://app-update-progress` 报告百分比。校验大小、摘要并设置系统下载安全标记后才保留最终文件。失败时丢弃临时文件，不覆盖已有文件。
+4. 用户退出后手动安装。普通浏览器可独立检查公开版本，通过系统对应的按钮直接下载完整安装包，不调用原生文件接口。
 
 ### 4.5 重启流程
 

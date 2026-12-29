@@ -52,12 +52,6 @@ const syncResourceDir = async (source, target) => {
   await cp(source, target, { recursive: true });
 };
 
-const resolveDesktopReleaseBaseUrl = () => {
-  const raw = process.env.ASTRBOT_DESKTOP_RELEASE_BASE_URL;
-  const trimmed = typeof raw === 'string' ? raw.trim() : '';
-  return trimmed || 'https://github.com/Hzllo/HaulBot-desktop/releases';
-};
-
 export const prepareWebui = async ({
   sourceDir,
   projectRoot,
@@ -75,7 +69,6 @@ export const prepareWebui = async ({
     isDesktopBridgeExpectationStrict,
   });
   const buildEnvironment = {
-    VITE_ASTRBOT_RELEASE_BASE_URL: resolveDesktopReleaseBaseUrl(),
     VITE_HAULBOT_SHOW_PLUGIN_MARKET: process.env.VITE_HAULBOT_SHOW_PLUGIN_MARKET || '0',
     VITE_HAULBOT_VIRTUAL_PERSON_COLLECTION_RANGE: process.env.VITE_HAULBOT_VIRTUAL_PERSON_COLLECTION_RANGE || '3m',
   };

@@ -17,6 +17,10 @@ on:
         default: prod
         type: choice
         options: [prod, test]
+      publish_release:
+        description: Publish both installers and sources publicly on GitHub (prod, master only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +37,8 @@ jobs:
           node-version: '24.13.0'
       - name: Check source resolver syntax
         run: node --check scripts/resolve-build-source.mjs
+      - name: Test release staging
+        run: python3 scripts/ci/test_prepare_release.py
       - name: Freeze Core source once for both installers
         if: github.event_name == 'workflow_dispatch'
         id: core
@@ -71,7 +77,7 @@ jobs:
           python-version: '3.12'
           rust-toolchain: '1.93.1'
       - name: Verify packaging behavior
-        run: node --test scripts/build-environment.test.mjs scripts/build-stage.test.mjs scripts/build-record.test.mjs scripts/build-windows-x64.test.mjs scripts/ci/build-desktop-tauri-workflow.test.mjs scripts/backend/feishu-runtime.test.mjs scripts/backend/embedding-runtime.test.mjs scripts/backend/runtime-layout-utils.test.mjs scripts/prepare-resources/resource-identity.test.mjs
+        run: node --test scripts/build-environment.test.mjs scripts/build-stage.test.mjs scripts/build-record.test.mjs scripts/build-windows-x64.test.mjs scripts/ci/build-desktop-tauri-workflow.test.mjs scripts/backend/feishu-runtime.test.mjs scripts/backend/embedding-runtime.test.mjs scripts/backend/runtime-layout-utils.test.mjs scripts/prepare-resources/resource-identity.test.mjs scripts/prepare-resources/bridge-bootstrap-updater-contract.test.mjs
       - name: Build macOS arm64 internal trial installer
         if: runner.os == 'macOS'
         shell: bash
@@ -102,3 +108,43 @@ jobs:
           name: HaulBot-${{ matrix.platform }}${{ inputs.build_env == 'test' && '-test' || '' }}-trial
           path: dist/
           if-no-files-found: error
+
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish_release &&
+      github.ref == 'refs/heads/master' && inputs.build_env == 'prod' && inputs.core_ref == 'master'
+    needs: [resolve-core, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: haulbot-release
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: HaulBot-*-trial
+          path: ${{ runner.temp }}/haulbot-artifacts
+      - name: Verify both installers and prepare the release
+        id: stage
+        env:
+          CORE_COMMIT: ${{ needs.resolve-core.outputs.core_commit }}
+        run: |
+          set -euo pipefail
+          tag=$(python3 scripts/ci/prepare-release.py "$RUNNER_TEMP/haulbot-artifacts" "$CORE_COMMIT" "$GITHUB_SHA")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Publish a new HaulBot version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.stage.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$tags"; then
+            echo "::error::Tag $TAG already exists. Choose a new product version."
+            exit 1
+          fi
+          artifacts="$RUNNER_TEMP/haulbot-artifacts"
+          gh release create "$TAG" "$artifacts"/release/* --target "$GITHUB_SHA" \
+            --title "HaulBot $TAG" --notes-file "$artifacts/notes.md" --latest

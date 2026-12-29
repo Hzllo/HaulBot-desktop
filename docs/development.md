@@ -61,7 +61,7 @@ macOS 脚本产出 DMG，Windows 脚本产出 NSIS exe。dist 中同时保存 SH
 
 ### test / prod 安装包
 
-GitHub Actions 的 `Build HaulBot desktop trial` 手动触发参数 `build_env` 可选 `prod`（默认）或 `test`，`core_ref` 仍默认 `master`。构建执行者须在仓库 Actions secrets 中配置 `HAULBOT_TEST_TMS_BASE_URL` 和 `HAULBOT_TEST_DATA_BASE_URL`；本地同名变量由受控构建环境注入。以下地址仅为占位示例，不是可用环境：
+GitHub Actions 的 `Build HaulBot desktop trial` 手动触发参数 `build_env` 可选 `prod`（默认）或 `test`，`core_ref` 仍默认 `master`。测试环境的构建执行者须在仓库 Actions secrets 中配置 `HAULBOT_TEST_TMS_BASE_URL` 和 `HAULBOT_TEST_DATA_BASE_URL`；本地同名变量由受控构建环境注入。以下地址仅为占位示例，不是可用环境：
 
 ```bash
 # macOS：默认 prod；显式选择也可使用 HAULBOT_BUILD_ENV=prod
@@ -86,7 +86,9 @@ pnpm run build:windows-x64
 
 共享 helper 仅在复制后的 `resources/backend/app/` 中替换 `TMS_API_BASE_URL`、`DATA_API_BASE_URL` 和跟随 Data API 的 `TMS_MCP_BASE_URL`，原 Core checkout 不改动。安装后地址固定，运行时环境变量不能切换；源码调试用的 `HAULBOT_TMS_BASE_URL` / `HAULBOT_DATA_BASE_URL` 保持原语义。资源 checkpoint 包含环境及地址输入的摘要，切换环境或修改地址会重建 Core 副本，避免复用另一环境的资源。两个包仍使用同一应用身份和 `~/.haulbot` 数据根。
 
-生产文件名保持兼容。测试安装包为 `HaulBot_<version>_build2_test_macos_arm64.dmg` / `HaulBot_<version>_build2_test_windows_x64_setup.exe`，对应 SHA-256 同名追加 `.sha256`；源码 zip 为 `HaulBot-core-source_test.zip`、`HaulBot-desktop-source_test.zip`，构建记录为 `build-record_test.json`（仅记录环境名，不记录地址）。Core 源码 zip 保留原提交，Desktop 源码 zip 提供构建时注入脚本，重现测试包需由构建环境提供同名配置。Actions artifact 为 `HaulBot-<platform>-test-trial`，生产仍为 `HaulBot-<platform>-trial`；两者均只上传 artifact，不发布 Release。
+生产安装包使用 `HaulBot_<version>_macos_arm64.dmg` 和 `HaulBot_<version>_windows_x64_setup.exe`。测试安装包在版本号后插入 `_test`。两端均生成同名 `.sha256` 文件，内容为 SHA-256 和安装包文件名。构建记录使用 `version` 字段记录与 Core、WebUI 和 Desktop 一致的产品版本。
+
+测试源码归档为 `HaulBot-core-source_test.zip`、`HaulBot-desktop-source_test.zip`，构建记录为 `build-record_test.json`（只记环境名，不记录地址）。Core 源码 zip 保留原提交，Desktop 源码 zip 提供构建时注入脚本，重现测试包需由构建环境提供同名配置。测试包的 Actions artifact 为 `HaulBot-<platform>-test-trial`，生产包为 `HaulBot-<platform>-trial`。
 
 ### DMG 体积与镜像压实
 
@@ -151,7 +153,14 @@ TOML 清单在所有平台统一以 LF 检出，保证 Tauri 序列化的输入�
 
 ### CI 与发行
 
-.github/workflows/build-desktop-tauri.yml 只在 workflow_dispatch 手动触发时打包，core_ref 默认 master。需求分支修改该工作流文件时只执行语法检查，用于在 fork 中登记并校验工作流，不解析核心或生成安装包。先在单个 job 解析固定 Core SHA，再传给 Windows/macOS 构建，避免两个安装包选择不同的 master 提交。只上传 Actions artifacts，不自动创建 GitHub Release，也不自动同步官方源码。
+在 **Actions → Build HaulBot desktop trial → Run workflow** 中选择产品分支 `master`。默认分支 `main` 用于同步上游，执行的是另一份工作流。需求分支推送工作流文件时只检查脚本，不构建安装包。
+
+1. 确认两个仓库的产品版本都是同一 `X.Y.Z`，Core 已提交 `changelogs/haulbot/vX.Y.Z.md`。每次正式发包使用新的版本号。
+2. 保持 `publish_release` 关闭即可只构建和上传 Actions artifacts。工作流先固定 `core_ref` 对应的提交，再让两个平台使用同一份 Core 构建。测试包只在 Actions 中交付。
+3. 确认允许公开发布后，选择 Desktop `master`、`core_ref=master`、`build_env=prod`，勾选 `publish_release`。只有两个平台都构建成功，发布任务才读取本次运行的两份产物。它核验文件名、环境、版本、两个提交、安装包大小和 SHA-256，并从对应 Core 源码归档读取本版 Markdown。缺包、版本不符、缺少说明或同名标签已存在都会阻止发布。
+4. 仅发布任务拥有写权限。`gh release create` 将 `vX.Y.Z` 指向本次构建的 Desktop 提交，上传两个安装包和校验文件、两份对应源码，以及两个按平台区分的构建记录，随后公开 `HaulBot vX.Y.Z`。若上传中断，先检查 GitHub 中的草稿和标签。不要覆盖已发布的版本。
+
+发布后从 [GitHub Releases](https://github.com/Hzllo/HaulBot-desktop/releases) 核对标签、更新说明、两端安装包及摘要，并在旧版客户端手动检查和下载验证。应用只读取已公开的最新正式版，运行时无需 GitHub 凭据。
 
 内部试用 Windows 包未签名，Mac 使用 ad-hoc 签名且不公证；正式对外发行需完成相应签名、公证和目标系统安装验收。更新采用完整安装包覆盖安装，数据保持在 ~/.haulbot。应用与安装器采用原白底圆角图标；界面和启动标识使用用户提供的 ICO，最大为 64×64，不能视为高清母版。
 
