@@ -126,6 +126,10 @@ Rust 启动检查这些文件的路径归属及摘要，拒绝缺失、篡改或
 Windows 安装清理也覆盖安装根内的 Node/CLI；worker 的 stdin EOF 和插件终止协议负责在 Core 关闭时结束私有进程。
 完整构建在资源准备后运行对应 Rust 校验单测与 rustfmt，再生成安装包。
 
+工作台浏览器复用上述随包 Node。Playwright CLI 和 SDK 由 Core 插件锁定版本，Desktop 在
+`backend/app/astrbot/builtin_stars/haulbot_browser/node_modules/` 安装并校验依赖。
+Chromium 不进入安装包，用户使用时缺少兼容浏览器才由插件引导安装。
+
 本地向量模型资源由 `scripts/backend/embedding-runtime.mjs` 准备，供 Core 的 `haulbot_local_embedding`（知识库）使用。
 默认 GGUF、目标平台推理 wheel 和许可证卡片来自 Desktop 源码的 `third_party/embedding/`，构建时校验固定摘要，不通过网络补齐。
 GGUF 与许可证位于 `backend/models`，llama-cpp-python 与 diskcache 安装在 Core 随包 CPython 中。

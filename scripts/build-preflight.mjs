@@ -8,8 +8,10 @@ import { createPrepareResourcesContext } from './prepare-resources/context.mjs';
 
 export const inspectBuildTools = ({ root = process.cwd(), run = spawnSync, env = process.env, platform = process.platform, nodeVersion = process.version } = {}) => {
   if (Number(nodeVersion.replace(/^v/, '').split('.')[0]) < 24) throw new Error('Builds require Node.js 24 or newer');
+  const npm = platform === 'win32' ? ['cmd.exe', ['/d', '/c', 'npm.cmd', '--version']] : ['npm', ['--version']];
   const probes = {
     python: [env.PYTHON || (platform === 'win32' ? 'python' : 'python3'), ['-c', 'import json,sys; print(json.dumps(list(sys.version_info[:3])))']],
+    npm,
     pnpm: ['pnpm', ['--version']],
     rustc: [env.RUSTC || 'rustc', ['-vV']],
     cargo: ['cargo', ['--version']],
@@ -40,7 +42,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     versions.runtimeRoot = ensureBundledRuntime(context);
     versions.runtimeSha256 = treeDigest(versions.runtimeRoot);
     writeRecord(path.resolve('dist/build-tools.json'), versions);
-    console.log('[build-preflight] Python, Node, pnpm, Rust and compiler checks passed');
+    console.log('[build-preflight] Python, Node, npm, pnpm, Rust and compiler checks passed');
   } catch (error) {
     console.error(`[build-preflight] ${error.message}`);
     process.exitCode = 1;

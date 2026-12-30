@@ -148,8 +148,10 @@
 - `*.test.mjs`
   - Node 行为测试。
 
-`scripts/backend/` 中与资源身份直接相关的模块：
+`scripts/backend/` 中准备和校验随包资源的模块：
 
+- `browser-runtime.mjs`
+  - 在工作台浏览器插件副本中按 Core 锁文件安装 Playwright CLI 和 SDK，使用随包 Node 验证版本。
 - `runtime-manifest.mjs`
   - 生成 backend runtime manifest，规范 runtime 相对路径、Desktop/Core 版本和 source ref/commit 字段。
 - `feishu-runtime.mjs`、`finalize-feishu-runtime.mjs`

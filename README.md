@@ -4,6 +4,8 @@ HaulBot is the HAULGO LOGISTICS desktop distribution of [AstrBot](https://github
 
 HaulBot targets Windows x64 (NSIS exe) and macOS 14+ Apple Silicon (DMG). Each installer bundles Core, WebUI, CPython, a local BGE embedding model for knowledge bases, and the Feishu employee plugin's private Node.js 24.13.0 and official Lark CLI 1.0.100. The plugin requires no separate runtime installation. Long-term memory uses the remote service assigned by the TMS bootstrap; no local memory runtime is bundled. Configure your model provider after installation. Other MCP tools may require their own programs.
 
+The built-in browser plugin shares this Node runtime and includes the Playwright CLI and SDK. If it finds no compatible browser, it asks the user before downloading Chromium.
+
 The Windows trial is unsigned; the Mac trial is ad-hoc signed and not Apple notarized. Formal external distribution requires platform signing and macOS notarization. Only systems actually tested are validated by the build record.
 
 ## Data and updates
@@ -18,7 +20,7 @@ Choose **Options → Update HaulBot** to check [HaulBot Releases](https://github
 
 ## Build installers
 
-Use an Apple Silicon Mac, Command Line Tools, Python 3.12, Node 24.13.0, pnpm 10.28.2 and Rust 1.93.1 with rustfmt/clippy and a native C/C++ compiler. Install dependencies with pnpm install --frozen-lockfile. Run make lint and make test. Then run:
+Use an Apple Silicon Mac, Command Line Tools, Python 3.12, Node 24.13.0 with npm, pnpm 10.28.2 and Rust 1.93.1 with rustfmt/clippy and a native C/C++ compiler. Install dependencies with pnpm install --frozen-lockfile. Run make lint and make test. Then run:
 
     pnpm run build:macos-arm64
 

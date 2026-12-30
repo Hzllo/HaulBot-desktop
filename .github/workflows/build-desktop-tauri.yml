@@ -77,7 +77,7 @@ jobs:
           python-version: '3.12'
           rust-toolchain: '1.93.1'
       - name: Verify packaging behavior
-        run: node --test scripts/build-environment.test.mjs scripts/build-stage.test.mjs scripts/build-record.test.mjs scripts/build-windows-x64.test.mjs scripts/ci/build-desktop-tauri-workflow.test.mjs scripts/backend/feishu-runtime.test.mjs scripts/backend/embedding-runtime.test.mjs scripts/backend/runtime-layout-utils.test.mjs scripts/prepare-resources/resource-identity.test.mjs scripts/prepare-resources/bridge-bootstrap-updater-contract.test.mjs
+        run: node --test scripts/build-environment.test.mjs scripts/build-stage.test.mjs scripts/build-record.test.mjs scripts/build-windows-x64.test.mjs scripts/ci/build-desktop-tauri-workflow.test.mjs scripts/backend/feishu-runtime.test.mjs scripts/backend/browser-runtime.test.mjs scripts/backend/embedding-runtime.test.mjs scripts/backend/runtime-layout-utils.test.mjs scripts/prepare-resources/resource-identity.test.mjs scripts/prepare-resources/bridge-bootstrap-updater-contract.test.mjs
       - name: Build macOS arm64 internal trial installer
         if: runner.os == 'macOS'
         shell: bash

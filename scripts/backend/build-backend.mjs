@@ -21,6 +21,7 @@ import {
 import { isWindowsArm64BundledRuntime } from './runtime-arch-utils.mjs';
 import { generateRuntimeCoreLock } from './runtime-core-lock.mjs';
 import { createRuntimeManifest } from './runtime-manifest.mjs';
+import { prepareBrowserRuntime } from './browser-runtime.mjs';
 import { prepareFeishuRuntime } from './feishu-runtime.mjs';
 import { prepareEmbeddingRuntime } from './embedding-runtime.mjs';
 import { prepareOfficialKnowledgeBase } from './official-knowledge-base.mjs';
@@ -760,6 +761,10 @@ const main = async () => {
   runtimePython = resolveRuntimePython({ runtimeRoot: runtimeDir, outputDir });
   validateDiscordPackage(runtimePython);
   const feishuEmployee = await prepareFeishuRuntime({ backendDir: outputDir, python: runtimePython.absolute });
+  prepareBrowserRuntime({
+    backendDir: outputDir,
+    nodePath: feishuEmployee && path.join(outputDir, feishuEmployee.node.path),
+  });
   const embedding = await prepareEmbeddingRuntime({ backendDir: outputDir, python: runtimePython.absolute });
   generateRuntimeCoreLock({
     runtimePython,

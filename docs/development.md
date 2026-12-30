@@ -22,7 +22,7 @@
 
 ## 开发与验证
 
-安装 Node 24.13.0、pnpm 10.28.2、Python 3.12、Rust 1.93.1 及 Tauri 平台依赖。版本以 package.json、Cargo.toml 和 CI 为准。
+安装 Node 24.13.0（含 npm）、pnpm 10.28.2、Python 3.12、Rust 1.93.1 及 Tauri 平台依赖。版本以 package.json、Cargo.toml 和 CI 为准。
 
     pnpm install --frozen-lockfile
     pnpm run prepare:resources
@@ -108,9 +108,15 @@ DMG 与 Windows NSIS 均使用 zlib；平台运行库和封装结构不同，两
 
 飞书数字员工随包使用固定 Node.js 24.13.0 与官方 Lark CLI 1.0.100，构建时验证各平台官方归档校验和。
 归档按固定 SHA-256 缓存在 `runtime/feishu-archives/<sha256>`，可按脚本声明的官方 URL 提前下载并以摘要命名；缓存命中仍校验摘要，缓存损坏即失败。缓存缺失时获取官方归档，验证通过才写入缓存。此目录属于构建缓存，不进入 Git 或发行包。
-依赖只写入复制后的资源目录，worker 当前只使用 Node 内置模块，不运行 npm 安装，也不修改 Core checkout。
+飞书 worker 只使用 Node 内置模块，不运行 npm 安装，也不修改 Core checkout。
 Mac 嵌套签名后刷新二进制摘要，再运行 Rust 资源校验单测与编译；构建记录区分宿主工具链与随包 Node/CLI，并保留来源、许可证、目标架构和最终文件摘要。
 Mac 发行入口固定 `CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none` 和 `CARGO_PROFILE_RELEASE_STRIP=none`，避免 macOS 27 拒绝装载 Rust strip 后的 proc-macro 动态库（LINKEDIT 字符串表未对齐）。
+
+工作台浏览器需要所选 Core 提交包含 `astrbot/builtin_stars/haulbot_browser/package.json` 和 `package-lock.json`。
+两端构建都在复制后的插件目录使用 `npm ci` 安装锁定的 Playwright CLI 和 SDK，关闭安装脚本、开发依赖和命令链接。
+构建优先读取 npm 缓存，首次构建或缓存缺失时需要访问 npm 仓库。离线构建前可在独立临时目录复制上述两个文件并执行
+`npm ci --ignore-scripts --omit=dev --no-audit --no-fund --no-bin-links` 填充缓存。
+构建用随包 Node 校验 CLI 版本和 SDK 加载，不启动浏览器，不下载 Chromium。
 
 长期记忆连接 TMS bootstrap 下发的远程服务，打包不再构建或携带本地记忆运行时（OpenViking、记忆 worker、隔离 site-packages）。Mac 构建机及发行包最低 macOS 14。
 知识库使用的本地向量模型 `haulbot_local_embedding` 照常随包：默认 BGE GGUF 权重、macOS/Windows 的 llama-cpp-python 官方 CPU wheel、diskcache wheel 和模型/推理许可证卡片均随源码保存在 `third_party/embedding/`，直接纳入 Git 与 Desktop 源码 zip。打包仅从本地读取并校验固定哈希，把推理库装入随包 CPython、模型与许可证写入 `backend/models`；文件缺失或内容不符立即失败，不联网下载或回退。更新这些资源时按 `scripts/backend/embedding-runtime.mjs` 的固定来源预先获取并验证摘要，一并提交资源和版本/摘要变更。

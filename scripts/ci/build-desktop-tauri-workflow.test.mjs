@@ -39,6 +39,8 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
     { os: 'macos-26', platform: 'macos-arm64' },
     { os: 'windows-2025', platform: 'windows-x64' },
   ]);
+  const checks = job.steps.find(step => step.name === 'Verify packaging behavior').run.split(/\s+/);
+  assert.ok(checks.includes('scripts/backend/browser-runtime.test.mjs'));
   for (const command of ['pnpm run build:macos-arm64', 'pnpm run build:windows-x64']) {
     const buildStep = job.steps.find(step => step.run === command);
     assert.ok(buildStep);

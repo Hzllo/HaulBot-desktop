@@ -4,6 +4,8 @@ HAULGO LOGISTICS 基于 AstrBot 与 AstrBot Desktop 维护的自有桌面发行�
 
 一期目标为 Windows x64 的 NSIS exe 与 macOS Apple Silicon 的 DMG，均内置 Python 内核、WebUI 和 CPython。安装后配置模型服务；额外 MCP 工具可能仍需 Node.js 或 uv。数据与日志位于 ~/.haulbot，不自动迁移官方数据。
 
+工作台浏览器随包提供 Playwright CLI 和 SDK，共用飞书数字员工的 Node.js。安装包不含 Chromium，使用时未找到兼容浏览器才提示用户安装。
+
 Windows 试用包未签名，Mac 试用包采用 ad-hoc 签名且尚未 Apple 公证。正式分发需平台签名及 Mac 公证。现有低分辨率标识仅作试用素材，正式版需高清母版。
 
 **从未隔离账号的版本升级后，首次启动会直接清空本机旧数据和授权，包括应用内工作区、备份和日志。** 请先把要保留的文件和备份导出到 `~/.haulbot` 以外。安装程序、外部文件和云端数据保留。
