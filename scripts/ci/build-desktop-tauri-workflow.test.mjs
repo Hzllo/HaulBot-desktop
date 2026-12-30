@@ -16,7 +16,7 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
     description: 'Fixed installer environment', required: true, default: 'prod', type: 'choice', options: ['prod', 'test'],
   });
   assert.equal(workflow.permissions.contents, 'read');
-  assert.deepEqual(Object.keys(workflow.jobs), ['resolve-core', 'build', 'release']);
+  assert.deepEqual(Object.keys(workflow.jobs), ['resolve-core', 'build-windows', 'build-macos', 'release']);
   const resolve = workflow.jobs['resolve-core'];
   assert.equal(resolve.outputs.core_commit, '${{ steps.core.outputs.core_commit }}');
   assert.ok(resolve.steps.some(step => step.run?.includes('node scripts/resolve-build-source.mjs')));
@@ -30,27 +30,37 @@ test('HaulBot packaging freezes one Core commit for manual Windows and macOS art
   for (const [name, value] of Object.entries(environmentVariables)) {
     assert.equal(resolve.steps.find(step => step.id === 'core').env[name], value);
   }
-  const job = workflow.jobs.build;
-  assert.equal(job.if, "github.event_name == 'workflow_dispatch'");
-  assert.equal(job.needs, 'resolve-core');
-  assert.equal(job.env.ASTRBOT_SOURCE_GIT_REF, '${{ needs.resolve-core.outputs.core_commit }}');
-  assert.equal(job.env.ASTRBOT_SOURCE_GIT_URL, 'https://github.com/Hzllo/AstrBot.git');
-  assert.deepEqual(job.strategy.matrix.include, [
-    { os: 'macos-15', platform: 'macos-arm64' },
-    { os: 'windows-2025', platform: 'windows-x64' },
-  ]);
-  for (const command of ['pnpm run build:macos-arm64', 'pnpm run build:windows-x64']) {
+  const assertBuildJob = ({ name, needs, runner, command, artifact }) => {
+    const job = workflow.jobs[name];
+    assert.equal(job.if, "github.event_name == 'workflow_dispatch'");
+    assert.equal(job.needs, needs);
+    assert.equal(job['runs-on'], runner);
+    assert.equal(job.env.ASTRBOT_SOURCE_GIT_REF, '${{ needs.resolve-core.outputs.core_commit }}');
+    assert.equal(job.env.ASTRBOT_SOURCE_GIT_URL, 'https://github.com/Hzllo/AstrBot.git');
     const buildStep = job.steps.find(step => step.run === command);
     assert.ok(buildStep);
     assert.equal(buildStep.env?.GITHUB_TOKEN, '${{ github.token }}');
     for (const [name, value] of Object.entries(environmentVariables)) {
       assert.equal(buildStep.env[name], value);
     }
-  }
-  assert.equal(job.env.GITHUB_TOKEN, undefined);
-  assert.ok(job.steps.some(step => step.uses?.startsWith('actions/upload-artifact@')));
-  assert.equal(job.steps.find(step => step.uses?.startsWith('actions/upload-artifact@')).with.name, "HaulBot-${{ matrix.platform }}${{ inputs.build_env == 'test' && '-test' || '' }}-trial");
-  assert.ok(!JSON.stringify(job).includes('gh release'));
+    assert.ok(job.steps.some(step => step.uses?.startsWith('actions/upload-artifact@')));
+    assert.equal(job.steps.find(step => step.uses?.startsWith('actions/upload-artifact@')).with.name, artifact);
+    assert.ok(!JSON.stringify(job).includes('gh release'));
+  };
+  assertBuildJob({
+    name: 'build-windows',
+    needs: 'resolve-core',
+    runner: 'windows-2025',
+    command: 'pnpm run build:windows-x64',
+    artifact: "HaulBot-windows-x64${{ inputs.build_env == 'test' && '-test' || '' }}-trial",
+  });
+  assertBuildJob({
+    name: 'build-macos',
+    needs: 'build-windows',
+    runner: 'macos-15',
+    command: 'pnpm run build:macos-arm64',
+    artifact: "HaulBot-macos-arm64${{ inputs.build_env == 'test' && '-test' || '' }}-trial",
+  });
 });
 
 test('only explicitly selected production builds from master publish both artifacts to the built commit', async () => {
@@ -60,9 +70,10 @@ test('only explicitly selected production builds from master publish both artifa
   assert.equal(publish.default, false);
   const { release } = workflow.jobs;
   assert.equal(release.if, "github.event_name == 'workflow_dispatch' && inputs.publish_release && github.ref == 'refs/heads/master' && inputs.build_env == 'prod' && inputs.core_ref == 'master'");
-  assert.deepEqual(release.needs, ['resolve-core', 'build']);
+  assert.deepEqual(release.needs, ['resolve-core', 'build-windows', 'build-macos']);
   assert.deepEqual(release.permissions, { contents: 'write' });
-  assert.equal(workflow.jobs.build.permissions, undefined);
+  assert.equal(workflow.jobs['build-windows'].permissions, undefined);
+  assert.equal(workflow.jobs['build-macos'].permissions, undefined);
   const download = release.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
   assert.deepEqual(download.with, { pattern: 'HaulBot-*-trial', path: '${{ runner.temp }}/haulbot-artifacts' });
   const stage = release.steps.find(step => step.id === 'stage');
